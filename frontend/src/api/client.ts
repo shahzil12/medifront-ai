@@ -1,0 +1,284 @@
+import axios, { AxiosError } from 'axios'
+import type {
+  AdminDoctorItem,
+  AdminOverview,
+  Appointment,
+  AuditLogEntry,
+  BookAppointmentPayload,
+  ClinicSettings,
+  CreateEHRPayload,
+  DoctorResolvePayload,
+  DoctorSummary,
+  DoctorTodayDashboard,
+  EHRRecord,
+  EscalationItem,
+  LoginResponse,
+  RagChatResponse,
+  RagKnowledgeDoc,
+  RegisterPayload,
+  RegisterResponse,
+  TimeSlot,
+  User,
+} from '../types'
+
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
+
+export const TOKEN_STORAGE_KEY = 'medifront_token'
+export const USER_STORAGE_KEY = 'medifront_user'
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  timeout: 15000,
+})
+
+apiClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY)
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    const requestUrl = error.config?.url || ''
+    const isAuthRequest =
+      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register')
+    if (error.response?.status === 401 && !isAuthRequest) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY)
+      localStorage.removeItem(USER_STORAGE_KEY)
+      window.dispatchEvent(new CustomEvent('medifront:unauthorized'))
+    }
+    return Promise.reject(error)
+  }
+)
+
+export function extractErrorMessage(
+  err: unknown,
+  fallback = 'An unexpected error occurred.'
+): string {
+  if (axios.isAxiosError(err)) {
+    const axiosErr = err as AxiosError<{ detail?: unknown; message?: string }>
+    const detail = axiosErr.response?.data?.detail
+    if (typeof detail === 'string') return detail
+    if (Array.isArray(detail) && detail.length > 0) {
+      return detail
+        .map((item) =>
+          typeof item === 'object' && item !== null && 'msg' in item
+            ? String((item as { msg: unknown }).msg)
+            : JSON.stringify(item)
+        )
+        .join(', ')
+    }
+    if (axiosErr.response?.data?.message) return axiosErr.response.data.message
+    if (axiosErr.code === 'ERR_NETWORK') {
+      return `Cannot reach backend at ${API_BASE_URL}. Ensure the FastAPI server is running.`
+    }
+    return axiosErr.message || fallback
+  }
+  if (err instanceof Error) return err.message
+  return fallback
+}
+
+export function getStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as User
+  } catch {
+    return null
+  }
+}
+
+export function saveAuthSession(token: string, user: User): void {
+  localStorage.setItem(TOKEN_STORAGE_KEY, token)
+  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
+}
+
+export function clearAuthSession(): void {
+  localStorage.removeItem(TOKEN_STORAGE_KEY)
+  localStorage.removeItem(USER_STORAGE_KEY)
+}
+
+// ── Auth ────────────────────────────────────────────────────────────────────
+export const authApi = {
+  async login(email: string, password: string): Promise<LoginResponse> {
+    const { data } = await apiClient.post<LoginResponse>('/auth/login', {
+      email,
+      password,
+    })
+    return data
+  },
+  async register(payload: RegisterPayload): Promise<RegisterResponse> {
+    const { data } = await apiClient.post<RegisterResponse>(
+      '/auth/register',
+      payload
+    )
+    return data
+  },
+}
+
+// ── Scheduling ──────────────────────────────────────────────────────────────
+export const schedulingApi = {
+  async getDoctors(): Promise<DoctorSummary[]> {
+    const { data } = await apiClient.get<
+      DoctorSummary[] | { doctors: DoctorSummary[] }
+    >('/scheduling/doctors')
+    return Array.isArray(data) ? data : data.doctors ?? []
+  },
+  async getSlots(doctorId: number, date: string): Promise<TimeSlot[]> {
+    const { data } = await apiClient.get<
+      TimeSlot[] | { slots: TimeSlot[] }
+    >('/scheduling/slots', {
+      params: { doctor_id: doctorId, date },
+    })
+    return Array.isArray(data) ? data : data.slots ?? []
+  },
+  async bookAppointment(
+    payload: BookAppointmentPayload
+  ): Promise<Appointment> {
+    const { data } = await apiClient.post<Appointment>(
+      '/scheduling/book',
+      payload
+    )
+    return data
+  },
+  async getMyAppointments(): Promise<Appointment[]> {
+    const { data } = await apiClient.get<
+      Appointment[] | { appointments: Appointment[] }
+    >('/scheduling/my-appointments')
+    return Array.isArray(data) ? data : data.appointments ?? []
+  },
+  async cancelAppointment(appointmentId: number): Promise<void> {
+    await apiClient.patch(`/scheduling/${appointmentId}/cancel`)
+  },
+  async doctorResolve(
+    appointmentId: number,
+    payload: DoctorResolvePayload
+  ): Promise<void> {
+    await apiClient.patch(
+      `/scheduling/${appointmentId}/doctor-resolve`,
+      payload
+    )
+  },
+}
+
+// ── Clinical / EHR ──────────────────────────────────────────────────────────
+export const clinicalApi = {
+  async getEhr(patientId: number): Promise<EHRRecord> {
+    const { data } = await apiClient.get<EHRRecord>(
+      `/clinical/ehr/${patientId}`
+    )
+    return data
+  },
+  async createEhr(payload: CreateEHRPayload): Promise<unknown> {
+    const { data } = await apiClient.post('/clinical/ehr', payload)
+    return data
+  },
+  async getDoctorToday(): Promise<DoctorTodayDashboard> {
+    const { data } = await apiClient.get<DoctorTodayDashboard>(
+      '/clinical/doctor/today'
+    )
+    return data
+  },
+  async updateAppointmentStatus(
+    appointmentId: number,
+    status: string
+  ): Promise<void> {
+    await apiClient.patch(`/clinical/appointments/${appointmentId}/status`, {
+      status,
+    })
+  },
+}
+
+// ── RAG Post-Care AI & Knowledge Base ───────────────────────────────────────
+export const ragApi = {
+  async chat(message: string): Promise<RagChatResponse> {
+    const { data } = await apiClient.post<RagChatResponse>('/rag/chat', {
+      message,
+    })
+    return data
+  },
+  async escalate(reason: string): Promise<unknown> {
+    const { data } = await apiClient.post('/rag/escalate', { reason })
+    return data
+  },
+  async getKnowledge(): Promise<RagKnowledgeDoc[]> {
+    const { data } = await apiClient.get<
+      RagKnowledgeDoc[] | { documents?: RagKnowledgeDoc[]; items?: RagKnowledgeDoc[] }
+    >('/rag/knowledge')
+    if (Array.isArray(data)) return data
+    return data.documents ?? data.items ?? []
+  },
+  async createKnowledge(payload: {
+    title: string
+    category: string
+    content: string
+  }): Promise<RagKnowledgeDoc> {
+    const { data } = await apiClient.post<RagKnowledgeDoc>(
+      '/rag/knowledge',
+      payload
+    )
+    return data
+  },
+  async approveKnowledge(docId: number): Promise<void> {
+    await apiClient.patch(`/rag/knowledge/${docId}/approve`)
+  },
+}
+
+// ── Admin Governance ────────────────────────────────────────────────────────
+export const adminApi = {
+  async getOverview(): Promise<AdminOverview> {
+    const { data } = await apiClient.get<AdminOverview>('/admin/overview')
+    return data
+  },
+  async getDoctors(): Promise<AdminDoctorItem[]> {
+    const { data } = await apiClient.get<
+      AdminDoctorItem[] | { doctors: AdminDoctorItem[] }
+    >('/admin/doctors')
+    return Array.isArray(data) ? data : data.doctors ?? []
+  },
+  async verifyDoctor(doctorId: number): Promise<void> {
+    await apiClient.patch(`/admin/doctors/${doctorId}/verify`)
+  },
+  async toggleUserActive(userId: number): Promise<void> {
+    await apiClient.patch(`/admin/users/${userId}/toggle-active`)
+  },
+  async getSettings(): Promise<ClinicSettings> {
+    const { data } = await apiClient.get<ClinicSettings>('/admin/settings')
+    return data
+  },
+  async updateSettings(settings: ClinicSettings): Promise<ClinicSettings> {
+    const { data } = await apiClient.put<ClinicSettings>(
+      '/admin/settings',
+      settings
+    )
+    return data
+  },
+  async getEscalations(): Promise<EscalationItem[]> {
+    const { data } = await apiClient.get<
+      EscalationItem[] | { escalations: EscalationItem[] }
+    >('/admin/escalations')
+    return Array.isArray(data) ? data : data.escalations ?? []
+  },
+  async resolveEscalation(
+    escalationId: number,
+    resolutionNote: string
+  ): Promise<void> {
+    await apiClient.patch(`/admin/escalations/${escalationId}/resolve`, {
+      resolution_note: resolutionNote,
+    })
+  },
+  async getAuditLogs(): Promise<AuditLogEntry[]> {
+    const { data } = await apiClient.get<
+      AuditLogEntry[] | { logs?: AuditLogEntry[]; audit_logs?: AuditLogEntry[] }
+    >('/admin/audit-logs')
+    if (Array.isArray(data)) return data
+    return data.logs ?? data.audit_logs ?? []
+  },
+}
