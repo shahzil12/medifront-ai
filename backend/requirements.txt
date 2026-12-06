@@ -10,3 +10,7 @@ pydantic[email]
 email-validator
 httpx
 scikit-learn
+python-multipart
+pypdf
+python-docx
+pgvector

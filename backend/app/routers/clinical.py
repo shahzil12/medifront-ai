@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from app.adapters.audit_adapter import enqueue_audit
 from app.database import get_db
 from app.deps import get_current_user, require_role
-from app.models import Appointment, Doctor, EHREntry, KnowledgeDoc, Patient, User
+from app.models import Appointment, Doctor, EHREntry, Patient, User
+from app.services.rag_service import upsert_post_care_instruction_chunks
 from app.services.scheduling_service import get_clinic_settings
 
 router = APIRouter(prefix="/api/v1/clinical", tags=["Doctor Command Center & EHR"])
@@ -176,20 +177,23 @@ def create_ehr_entry(
         instructions=payload.instructions,
     )
     db.add(entry)
+    db.flush()
 
-    # FR-EHR-10 & FR-RAG-08: Auto-index physician post-care instructions scoped to this patient
-    if payload.instructions:
-        db.add(KnowledgeDoc(
-            title=f"Post-Care Instructions ({patient.mrn} - {datetime.now().strftime('%Y-%m-%d')})",
-            category="Patient Post-Care",
-            content=(
-                f"Diagnosis: {payload.diagnosis_description}. "
-                f"Medication: {payload.medication or 'None'} {payload.dosage or ''} {payload.frequency or ''}. "
-                f"Instructions: {payload.instructions}"
-            ),
-            patient_id=patient.id,
-            status="Indexed",
-        ))
+    instruction_record = None
+    # FR-EHR-10 & FR-RAG-08: Auto-chunk, embed, and upsert patient-scoped post-care vectors
+    if payload.instructions and payload.instructions.strip():
+        instruction_record = upsert_post_care_instruction_chunks(
+            db=db,
+            patient=patient,
+            doctor=doctor,
+            instruction_text=payload.instructions.strip(),
+            diagnosis_description=payload.diagnosis_description,
+            medication=payload.medication,
+            dosage=payload.dosage,
+            frequency=payload.frequency,
+            appointment_id=payload.appointment_id,
+            ehr_entry_id=entry.id,
+        )
 
     if payload.appointment_id:
         appt = db.query(Appointment).filter(
@@ -210,7 +214,82 @@ def create_ehr_entry(
         f"Patient:{patient.mrn}",
         f"Recorded diagnosis ({payload.icd_code}) and prescription ({payload.medication})",
     )
-    return {"message": "Verified EHR entry saved and post-care instructions indexed", "ehr_id": entry.id, "mrn": patient.mrn}
+    return {
+        "message": "Verified EHR entry saved and post-care instructions indexed",
+        "ehr_id": entry.id,
+        "mrn": patient.mrn,
+        "instruction_id": instruction_record.id if instruction_record else None,
+        "indexing_status": instruction_record.indexing_status if instruction_record else None,
+    }
+
+
+@router.put("/ehr/{ehr_id}")
+def update_ehr_entry(
+    ehr_id: int,
+    payload: EHRCreateRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(require_role("doctor")),
+    db: Session = Depends(get_db),
+):
+    """FR-RAG-05 & FR-RAG-08: Update verified EHR entry and atomically replace post-care chunks/vectors."""
+    doctor = db.query(Doctor).filter(Doctor.user_id == current_user.id).first()
+    entry = db.query(EHREntry).filter(EHREntry.id == ehr_id).first()
+    if not doctor or not entry:
+        raise HTTPException(status_code=404, detail="Doctor or EHR entry not found")
+    if entry.doctor_id != doctor.id:
+        raise HTTPException(status_code=403, detail="Only the treating doctor may modify this EHR entry")
+
+    patient = db.query(Patient).filter(Patient.id == entry.patient_id).first()
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
+
+    entry.bp_sys = payload.bp_sys
+    entry.bp_dia = payload.bp_dia
+    entry.heart_rate = payload.heart_rate
+    entry.temp = payload.temp
+    entry.spo2 = payload.spo2
+    entry.weight = payload.weight
+    entry.height = payload.height
+    entry.icd_code = payload.icd_code
+    entry.diagnosis_description = payload.diagnosis_description
+    entry.medication = payload.medication
+    entry.dosage = payload.dosage
+    entry.frequency = payload.frequency
+    entry.duration = payload.duration
+    entry.instructions = payload.instructions
+
+    instruction_record = None
+    if payload.instructions and payload.instructions.strip():
+        instruction_record = upsert_post_care_instruction_chunks(
+            db=db,
+            patient=patient,
+            doctor=doctor,
+            instruction_text=payload.instructions.strip(),
+            diagnosis_description=payload.diagnosis_description,
+            medication=payload.medication,
+            dosage=payload.dosage,
+            frequency=payload.frequency,
+            appointment_id=entry.appointment_id,
+            ehr_entry_id=entry.id,
+        )
+
+    db.commit()
+    db.refresh(entry)
+    enqueue_audit(
+        background_tasks,
+        current_user.email,
+        "doctor",
+        "EHR_RECORD_UPDATED",
+        f"Patient:{patient.mrn}",
+        f"Updated EHR #{entry.id} ({payload.icd_code}) and re-indexed post-care instructions",
+    )
+    return {
+        "message": "Verified EHR entry updated and post-care instructions re-indexed",
+        "ehr_id": entry.id,
+        "mrn": patient.mrn,
+        "instruction_id": instruction_record.id if instruction_record else None,
+        "indexing_status": instruction_record.indexing_status if instruction_record else None,
+    }
 
 @router.get("/ehr/{patient_id}")
 def get_patient_ehr(

@@ -6,6 +6,7 @@ import {
   Calendar,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Droplets,
   FileHeart,
@@ -19,6 +20,7 @@ import {
   ShieldAlert,
   Stethoscope,
   Thermometer,
+  User as UserIcon,
   Wind,
   XCircle,
 } from 'lucide-react'
@@ -29,6 +31,7 @@ import {
   schedulingApi,
 } from '../api/client'
 import { AppShell, type NavItem } from '../components/AppShell'
+import { MyProfilePanel } from '../components/MyProfilePanel'
 import { PortalHeroBanner } from '../components/PortalHeroBanner'
 import { StatusBadge } from '../components/StatusBadge'
 import type {
@@ -42,6 +45,7 @@ import type {
 import {
   formatDateTime,
   formatSlotTime,
+  getDoctorPhoto,
   getTodayIsoDate,
 } from '../utils/format'
 
@@ -57,12 +61,14 @@ interface ChatMessage {
   citations?: RagChatResponse['citations']
   escalated?: boolean
   refusal?: boolean
+  greeting?: boolean
+  noGroundedAnswer?: boolean
   disclaimer?: string
   timestamp: string
 }
 
 const EDUCATIONAL_DISCLAIMER =
-  'Educational post-care guidance only — not a substitute for professional medical diagnosis or emergency care.'
+  'Educational post-care guidance only — not a substitute for professional medical diagnosis or physician care. Conversations are saved and may be reviewed by clinic staff and your treating Doctor.'
 
 export const PatientPortal: React.FC<PatientPortalProps> = ({
   user,
@@ -92,11 +98,15 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
   } | null>(null)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
   const chatEndRef = useRef<HTMLDivElement | null>(null)
+  const hasInteractedChatRef = useRef(false)
 
   // EHR state
   const [ehr, setEhr] = useState<EHRRecord | null>(null)
   const [ehrLoading, setEhrLoading] = useState(false)
   const [ehrNotice, setEhrNotice] = useState<string | null>(null)
+
+  // Patient Profile display state synced via MyProfilePanel
+  const [profileUser, setProfileUser] = useState<User>(user)
 
   // Post-Care AI state
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
@@ -113,6 +123,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
   ])
   const [chatInput, setChatInput] = useState('')
   const [chatSending, setChatSending] = useState(false)
+  const [chatSessionId, setChatSessionId] = useState<number | undefined>(undefined)
+  const [expandedCitations, setExpandedCitations] = useState<Record<string, boolean>>({})
 
   // Staff Callback Escalation state
   const [showEscalateModal, setShowEscalateModal] = useState(false)
@@ -161,6 +173,42 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
     }
   }, [user.patient_id])
 
+  const loadChatHistory = useCallback(async () => {
+    try {
+      const sessions = await ragApi.getChatHistory()
+      if (hasInteractedChatRef.current) return
+      if (sessions.length > 0) {
+        const latest = sessions[0]
+        setChatSessionId(latest.session_id)
+        if (latest.messages && latest.messages.length > 0) {
+          setChatMessages(
+            latest.messages.map((m) => ({
+              id: `db-${m.message_id}`,
+              sender: m.role,
+              text: m.content,
+              citations: m.citations ?? [],
+              noGroundedAnswer: m.role === 'assistant' && !m.grounded,
+              escalated: m.content.startsWith('EMERGENCY ALERT:'),
+              refusal:
+                m.role === 'assistant' &&
+                (m.citations ?? []).some((c) => c.includes('FR-PCG-04')),
+              greeting:
+                m.role === 'assistant' &&
+                /^hi\s+.+\s+how can i help you\?$/i.test(m.content.trim()),
+              disclaimer: m.disclaimer ?? undefined,
+              timestamp: new Date(m.created_at).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            }))
+          )
+        }
+      }
+    } catch {
+      // Preserve default welcome state if history unavailable
+    }
+  }, [])
+
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true)
     try {
@@ -173,6 +221,10 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
   useEffect(() => {
     void refreshAll()
   }, [refreshAll])
+
+  useEffect(() => {
+    void loadChatHistory()
+  }, [loadChatHistory])
 
   // Fetch available slots when doctor or date changes
   const fetchSlots = useCallback(async (docId: number, dateStr: string) => {
@@ -271,6 +323,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
     const trimmed = chatInput.trim()
     if (!trimmed || chatSending) return
 
+    hasInteractedChatRef.current = true
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       sender: 'user',
@@ -285,7 +338,10 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
     setChatSending(true)
 
     try {
-      const res = await ragApi.chat(trimmed)
+      const res = await ragApi.chat(trimmed, chatSessionId)
+      if (res.session_id) {
+        setChatSessionId(res.session_id)
+      }
       const assistantMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         sender: 'assistant',
@@ -293,7 +349,9 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
         citations: res.citations ?? [],
         escalated: res.escalated,
         refusal: res.refusal,
-        disclaimer: res.disclaimer,
+        greeting: res.greeting,
+        noGroundedAnswer: res.no_grounded_answer,
+        disclaimer: res.greeting ? undefined : res.disclaimer,
         timestamp: new Date().toLocaleTimeString([], {
           hour: '2-digit',
           minute: '2-digit',
@@ -321,13 +379,35 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
     }
   }
 
+  const handleNewChatSession = async () => {
+    hasInteractedChatRef.current = true
+    try {
+      const created = await ragApi.startNewChatSession()
+      setChatSessionId(created.session_id)
+    } catch {
+      setChatSessionId(undefined)
+    }
+    setChatMessages([
+      {
+        id: `welcome-${Date.now()}`,
+        sender: 'assistant',
+        text: `Hello ${user.full_name}. Ask any post-care recovery question grounded in MediFront's doctor-approved clinical guidelines.`,
+        citations: [],
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      },
+    ])
+  }
+
   const handleEscalateSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!escalateReason.trim()) return
     setEscalating(true)
     setEscalateFeedback(null)
     try {
-      await ragApi.escalate(escalateReason.trim())
+      await ragApi.escalate(escalateReason.trim(), chatSessionId)
       setEscalateFeedback(
         'Staff callback request logged. A clinical team member will follow up shortly.'
       )
@@ -371,6 +451,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
     { id: 'book', label: 'Book Appointment', icon: CalendarPlus },
     { id: 'ehr', label: 'Verified EHR', icon: FileHeart },
     { id: 'ai', label: 'Post-Care AI Guide', icon: MessageSquareHeart },
+    { id: 'profile', label: 'My Profile', icon: UserIcon },
   ]
 
   // Normalize EHR fields across possible API structures
@@ -467,7 +548,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
             ? `Patient Portal · ${ehr?.mrn || user.mrn}`
             : 'Patient Portal'
         }
-        title={`Welcome back, ${user.full_name}`}
+        title={`Welcome back, ${profileUser.full_name}`}
         subtitle="Schedule verified outpatient visits, review your signed EHR vitals, and ask grounded post-care recovery questions."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -518,15 +599,24 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
           <div className="mt-2 font-mono text-xl font-bold text-slate-900">
             {ehr?.mrn || user.mrn || 'Pending Sync'}
           </div>
-          <div className="mt-1 text-xs text-slate-500">
-            Blood Group: {ehr?.blood_group || 'Not specified'}
+          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>
+              Blood Group: {ehr?.blood_group || profileUser.blood_group || 'Not specified'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className="font-semibold text-[#1B3B35] hover:underline"
+            >
+              Edit Profile
+            </button>
           </div>
         </div>
 
         <div className="clinical-card p-5">
           <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
             <span>Clinic Notices</span>
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <AlertTriangle className="h-4 w-4 text-slate-400" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {noticesCount}
@@ -539,7 +629,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
         <div className="clinical-card p-5">
           <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
             <span>Verified Physicians</span>
-            <Stethoscope className="h-4 w-4 text-sky-600" />
+            <Stethoscope className="h-4 w-4 text-[#0F3D2E]" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {doctors.length}
@@ -641,7 +731,11 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5">
                           <img
-                            src={`/images/doctor-${((Math.max(1, appt.doctor_id ?? 1) - 1) % 3) + 1}.jpg`}
+                            src={getDoctorPhoto(appt.doctor_id, {
+                              avatarUrl: appt.doctor_avatar_url,
+                              gender: appt.doctor_gender,
+                              fullName: appt.doctor_name,
+                            })}
                             alt={appt.doctor_name || `Doctor #${appt.doctor_id ?? ''}`}
                             className="h-12 w-12 shrink-0 rounded-xl border border-[#E2E8F0] object-cover object-top"
                           />
@@ -687,7 +781,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               type="button"
                               disabled={cancellingId === id}
                               onClick={() => handleCancelAppointment(id)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                              className="btn-secondary !px-3 !py-1.5 text-xs hover:border-[#EBD2D5] hover:text-[#8B2635]"
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               {cancellingId === id ? 'Cancelling...' : 'Cancel'}
@@ -944,7 +1038,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                         {ehr.gender && <span>Gender: {ehr.gender}</span>}
                         {ehr.blood_group && (
                           <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-                            <Droplets className="h-3.5 w-3.5 text-rose-500" />
+                            <Droplets className="h-3.5 w-3.5 text-[#0F3D2E]" />
                             Blood Group: {ehr.blood_group}
                           </span>
                         )}
@@ -956,8 +1050,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   <div>
                     {ehr.allergies &&
                     ehr.allergies.toLowerCase() !== 'none' ? (
-                      <div className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800">
-                        <ShieldAlert className="h-4 w-4 text-rose-600" />
+                      <div className="inline-flex items-center gap-2 rounded-lg border border-[#EBD2D5] bg-[#FDF4F4] px-3 py-1.5 text-xs font-semibold text-[#8B2635]">
+                        <ShieldAlert className="h-4 w-4 text-[#8B2635]" />
                         Allergies: {ehr.allergies}
                       </div>
                     ) : (
@@ -975,7 +1069,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 <div className="clinical-card p-5">
                   <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <span>Blood Pressure</span>
-                    <HeartPulse className="h-4 w-4 text-rose-500" />
+                    <HeartPulse className="h-4 w-4 text-[#0F3D2E]" />
                   </div>
                   <div className="mt-2 text-2xl font-bold text-slate-900">
                     {latestVitals?.bp_sys && latestVitals?.bp_dia
@@ -990,7 +1084,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 <div className="clinical-card p-5">
                   <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <span>Heart Rate</span>
-                    <HeartPulse className="h-4 w-4 text-emerald-600" />
+                    <HeartPulse className="h-4 w-4 text-[#0F3D2E]" />
                   </div>
                   <div className="mt-2 text-2xl font-bold text-slate-900">
                     {latestVitals?.heart_rate ?? '—'}
@@ -1003,7 +1097,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 <div className="clinical-card p-5">
                   <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <span>Temperature</span>
-                    <Thermometer className="h-4 w-4 text-amber-500" />
+                    <Thermometer className="h-4 w-4 text-slate-500" />
                   </div>
                   <div className="mt-2 text-2xl font-bold text-slate-900">
                     {latestVitals?.temp ?? '—'}
@@ -1016,7 +1110,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 <div className="clinical-card p-5">
                   <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <span>SpO2 Saturation</span>
-                    <Wind className="h-4 w-4 text-sky-600" />
+                    <Wind className="h-4 w-4 text-slate-500" />
                   </div>
                   <div className="mt-2 text-2xl font-bold text-slate-900">
                     {latestVitals?.spo2 ?? '—'}
@@ -1120,15 +1214,15 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
       {activeTab === 'ai' && (
         <div className="space-y-4">
           {/* Persistent Educational Disclaimer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7DEC8] bg-[#FAF8F2] px-4 py-3 text-xs text-[#6B5016]">
             <div className="flex items-center gap-2.5">
-              <Info className="h-4 w-4 shrink-0 text-amber-600" />
+              <Info className="h-4 w-4 shrink-0 text-[#7A5915]" />
               <span className="font-medium">{EDUCATIONAL_DISCLAIMER}</span>
             </div>
             <button
               type="button"
               onClick={() => setShowEscalateModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+              className="btn-secondary !px-3 !py-1.5 text-xs"
             >
               <PhoneCall className="h-3.5 w-3.5" />
               Request Staff Callback
@@ -1153,20 +1247,31 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   </div>
                 </div>
               </div>
-              <StatusBadge label="RAG Grounded" variant="emerald" />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleNewChatSession}
+                  className="btn-secondary !px-3 !py-1.5 text-xs"
+                >
+                  New Chat
+                </button>
+                <StatusBadge label="Verified Guide" variant="emerald" />
+              </div>
             </div>
 
             {/* Messages Area */}
             <div className="flex-1 space-y-4 overflow-y-auto bg-[#F4F7F6]/50 p-5">
-              {chatMessages.map((msg) => (
+              {chatMessages.map((msg) => {
+                const isSourcesOpen = Boolean(expandedCitations[msg.id])
+                return (
                 <div
                   key={msg.id}
-                  className={`animate-fade-up flex ${
+                  className={`animate-chat-msg flex ${
                     msg.sender === 'user' ? 'justify-end' : 'justify-start'
                   }`}
                 >
                   <div
-                    className={`max-w-2xl rounded-2xl px-4 py-3 text-sm ${
+                    className={`max-w-2xl rounded-2xl px-4 py-3 text-sm transition-shadow duration-150 ${
                       msg.sender === 'user'
                         ? 'bg-[#1B3B35] text-white'
                         : 'border border-[#E2E8F0] bg-white text-slate-800 shadow-sm'
@@ -1174,19 +1279,20 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   >
                     {/* Emergency Escalation Banner */}
                     {msg.escalated && (
-                      <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                      <div className="animate-notice-in mb-3 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
                         <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                         <div>
-                          HIGH-RISK EMERGENCY ALERT: Your message triggered an
-                          automatic clinical escalation. Please seek immediate
-                          emergency care or wait for urgent staff callback.
+                          HIGH-RISK EMERGENCY ALERT: Your message requires
+                          immediate medical attention. Please seek emergency
+                          care right away or wait for an urgent callback from
+                          clinic staff.
                         </div>
                       </div>
                     )}
 
                     {/* Dosage / Out-of-Scope Refusal Callout */}
                     {msg.refusal && (
-                      <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                      <div className="animate-notice-in mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
                         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                         <div>
                           Clinical Safety Refusal: MediFront AI cannot
@@ -1200,29 +1306,82 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                       {msg.text}
                     </p>
 
-                    {/* Citations */}
-                    {msg.citations && msg.citations.length > 0 && (
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-                        <span className="text-[11px] font-semibold text-slate-500">
-                          Sources:
+                    {(msg.refusal || msg.noGroundedAnswer) && (
+                      <div className="animate-notice-in mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E7DEC8] bg-[#FAF8F2] px-3 py-2 text-xs text-[#6B5016]">
+                        <span>
+                          {msg.noGroundedAnswer
+                            ? 'Need help from our care team?'
+                            : 'Need physician clarification on this request?'}
                         </span>
-                        {msg.citations.map((cit, idx) => {
-                          const label =
-                            typeof cit === 'string'
-                              ? cit
-                              : cit.title ||
-                                cit.category ||
-                                `Guideline #${cit.doc_id ?? idx + 1}`
-                          return (
-                            <span
-                              key={idx}
-                              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
-                            >
-                              <FileText className="h-3 w-3" />
-                              {label}
-                            </span>
-                          )
-                        })}
+                        <button
+                          type="button"
+                          onClick={() => setShowEscalateModal(true)}
+                          className="btn-primary !px-2.5 !py-1 text-[11px]"
+                        >
+                          <PhoneCall className="h-3 w-3" />
+                          Request Staff Callback
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Minimal Expandable References (hidden pills by default) */}
+                    {msg.citations && msg.citations.length > 0 && (
+                      <div className="mt-2.5 border-t border-slate-100 pt-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedCitations((prev) => ({
+                              ...prev,
+                              [msg.id]: !isSourcesOpen,
+                            }))
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition duration-150 hover:bg-slate-100 hover:text-slate-800"
+                          aria-expanded={isSourcesOpen}
+                        >
+                          <FileText className="h-3 w-3" />
+                          <span>
+                            {isSourcesOpen
+                              ? 'Hide references'
+                              : `Clinical references (${msg.citations.length})`}
+                          </span>
+                          <ChevronDown
+                            className={`h-3 w-3 transition-transform duration-150 ease-out ${
+                              isSourcesOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+
+                        <div
+                          className={`collapsible-grid ${
+                            isSourcesOpen ? 'is-open mt-2' : ''
+                          }`}
+                        >
+                          <div className="collapsible-inner">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F7F6]/70 px-3 py-2 text-[11px] text-slate-600 space-y-1">
+                              {msg.citations.map((cit, idx) => {
+                                const label =
+                                  typeof cit === 'string'
+                                    ? cit
+                                    : cit.title ||
+                                      cit.category ||
+                                      `Guideline #${cit.doc_id ?? idx + 1}`
+                                const scoreText =
+                                  typeof cit !== 'string' && cit.score !== undefined
+                                    ? ` (Match score: ${cit.score.toFixed(2)})`
+                                    : ''
+                                return (
+                                  <div key={idx} className="flex items-center gap-1.5">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                    <span className="font-medium text-slate-700">
+                                      {label}
+                                      {scoreText}
+                                    </span>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     )}
 
@@ -1243,11 +1402,17 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                     </div>
                   </div>
                 </div>
-              ))}
+                )
+              })}
               {chatSending && (
-                <div className="flex justify-start">
-                  <div className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-slate-500">
-                    Checking doctor-approved clinical guidelines...
+                <div className="animate-chat-msg flex justify-start">
+                  <div className="inline-flex items-center gap-2.5 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="typing-dot" />
+                      <span className="typing-dot typing-dot-2" />
+                      <span className="typing-dot typing-dot-3" />
+                    </span>
+                    <span>Reviewing your care records...</span>
                   </div>
                 </div>
               )}
@@ -1279,10 +1444,33 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
         </div>
       )}
 
+      {/* TAB 5: MY PROFILE (PERSONAL DETAILS, BLOOD GROUP, ALLERGIES & PASSWORD) */}
+      {activeTab === 'profile' && (
+        <MyProfilePanel
+          user={profileUser}
+          mrn={ehr?.mrn || profileUser.mrn}
+          onProfileUpdated={(updated) => {
+            setProfileUser(updated)
+            setEhr((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    full_name: updated.full_name,
+                    gender: updated.gender ?? prev.gender,
+                    blood_group: updated.blood_group ?? prev.blood_group,
+                    allergies: updated.allergies ?? prev.allergies,
+                  }
+                : prev
+            )
+            void loadEhr()
+          }}
+        />
+      )}
+
       {/* Request Staff Callback Modal */}
       {showEscalateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="clinical-card w-full max-w-md p-6">
+          <div className="clinical-card animate-notice-in w-full max-w-md p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
@@ -1302,8 +1490,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
             </div>
 
             <p className="mt-2 text-xs text-slate-500">
-              Describe your symptom or concern. An escalation ticket will be
-              queued for the clinical staff.
+              Describe your symptom or concern. Our clinical staff will review
+              your request and follow up promptly.
             </p>
 
             {escalateFeedback && (

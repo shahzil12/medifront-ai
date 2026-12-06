@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   FileHeart,
   Lock,
   Mail,
@@ -18,6 +20,7 @@ import {
   Stethoscope,
   User as UserIcon,
   UserPlus,
+  XCircle,
 } from 'lucide-react'
 import {
   authApi,
@@ -27,43 +30,11 @@ import {
 } from '../api/client'
 import { Reveal } from '../components/Reveal'
 import type { DoctorSummary, RegisterPayload, User } from '../types'
+import { getDoctorPhoto } from '../utils/format'
 
 interface LoginPageProps {
   onAuthenticated: (user: User) => void
 }
-
-const ROLE_ANIMATION_CARDS = [
-  {
-    id: 'patient',
-    role: 'Patient Portal',
-    title: 'Web Scheduling & Grounded Post-Care',
-    detail: 'Reserve verified slots, inspect read-only EHR vitals, and ask cited recovery questions.',
-    badge: 'MRN Auto-Generated',
-    icon: FileHeart,
-  },
-  {
-    id: 'doctor',
-    role: 'Doctor Workspace',
-    title: 'Live Queue & Verified EHR Authoring',
-    detail: 'Track Checked-In patients, resolve conflicts, approve RAG guidelines, and sign ICD-10 charts.',
-    badge: 'PMC Licensed',
-    icon: Stethoscope,
-  },
-  {
-    id: 'admin',
-    role: 'Admin Governance',
-    title: 'Clinic Policies & Audit Chain',
-    detail: 'Verify physician licenses, manage RAG knowledge docs, and audit tamper-evident logs.',
-    badge: 'SHA-256 Audited',
-    icon: ShieldCheck,
-  },
-] as const
-
-const DOCTOR_PHOTOS = [
-  '/images/doctor-1.jpg',
-  '/images/doctor-2.jpg',
-  '/images/doctor-3.jpg',
-]
 
 const HERO_SLIDES = [
   {
@@ -90,9 +61,9 @@ const HERO_SLIDES = [
   {
     src: '/images/clinic-interior.jpg',
     alt: 'MediFront Clinical Reception & Operations',
-    headlinePhrase: 'Clinical Governance',
-    title: 'Admin Governance',
-    subtitle: 'PMC Verification & SHA-256 Audit Chain',
+    headlinePhrase: 'Clinic Administration',
+    title: 'Admin Portal',
+    subtitle: 'Physician Verification & Clinic Operations',
   },
 ]
 
@@ -129,13 +100,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
   const [doctorsLoaded, setDoctorsLoaded] = useState(false)
   const [activeSlide, setActiveSlide] = useState(0)
   const [sliderPaused, setSliderPaused] = useState(false)
-  const [activeRoleCard, setActiveRoleCard] = useState(0)
   const [doctorFilter, setDoctorFilter] = useState('All')
   const [doctorSearch, setDoctorSearch] = useState('')
 
   // Login state
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showLoginPassword, setShowLoginPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
@@ -147,9 +118,45 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
     password: '',
     phone: '',
     gender: '',
-    blood_group: '',
-    allergies: '',
   })
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showRegPassword, setShowRegPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [passwordHovered, setPasswordHovered] = useState(false)
+  const [passwordFocused, setPasswordFocused] = useState(false)
+
+  const passwordRules = useMemo(
+    () => [
+      {
+        id: 'len',
+        label: 'At least 8 characters',
+        met: regForm.password.length >= 8,
+      },
+      {
+        id: 'upper',
+        label: 'At least 1 uppercase letter (A-Z)',
+        met: /[A-Z]/.test(regForm.password),
+      },
+      {
+        id: 'lower',
+        label: 'At least 1 lowercase letter (a-z)',
+        met: /[a-z]/.test(regForm.password),
+      },
+      {
+        id: 'num',
+        label: 'At least 1 number (0-9)',
+        met: /[0-9]/.test(regForm.password),
+      },
+      {
+        id: 'special',
+        label: 'At least 1 special symbol (!@#$...)',
+        met: /[^A-Za-z0-9]/.test(regForm.password),
+      },
+    ],
+    [regForm.password]
+  )
+  const allPasswordRulesMet = passwordRules.every((r) => r.met)
+  const showPasswordRules = passwordHovered || passwordFocused
 
   useEffect(() => {
     schedulingApi
@@ -171,13 +178,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
     }, 4500)
     return () => window.clearInterval(timer)
   }, [sliderPaused])
-
-  useEffect(() => {
-    const roleTimer = window.setInterval(() => {
-      setActiveRoleCard((prev) => (prev + 1) % ROLE_ANIMATION_CARDS.length)
-    }, 3800)
-    return () => window.clearInterval(roleTimer)
-  }, [])
 
   const specialtiesList = useMemo(() => {
     const unique = Array.from(
@@ -225,6 +225,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
     e.preventDefault()
     setError(null)
     setSuccessMsg(null)
+
+    if (!allPasswordRulesMet) {
+      setPasswordFocused(true)
+      setError(
+        'Password must be at least 8 characters and include 1 uppercase letter, 1 lowercase letter, 1 number (0-9), and 1 special symbol.'
+      )
+      return
+    }
+    if (regForm.password !== confirmPassword) {
+      setError('Password and Confirm Password do not match.')
+      return
+    }
+
     setLoading(true)
     try {
       const payload: RegisterPayload = {
@@ -234,9 +247,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
       }
       if (regForm.phone?.trim()) payload.phone = regForm.phone.trim()
       if (regForm.gender?.trim()) payload.gender = regForm.gender.trim()
-      if (regForm.blood_group?.trim())
-        payload.blood_group = regForm.blood_group.trim()
-      if (regForm.allergies?.trim()) payload.allergies = regForm.allergies.trim()
 
       const res = await authApi.register(payload)
 
@@ -276,7 +286,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
           <div className="flex items-center gap-3 text-[11px] text-emerald-100/80">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
-              RBAC Protected
+              Role-Protected Access
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="hidden sm:inline">PMC Verified Physicians</span>
@@ -366,7 +376,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
               </div>
             ))}
           </div>
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0E201C]/95 via-[#142D28]/82 to-[#1B3B35]/25" />
+          <div className="absolute inset-0 bg-[#0F3D2E]/80" />
         </div>
 
         {/* Left / Right Hero Slider Controls */}
@@ -422,9 +432,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
             </h1>
 
             <p className="animate-fade-up-2 max-w-xl text-base leading-relaxed text-emerald-50/85">
-              Role-isolated outpatient scheduling, physician-signed ICD-10 EHR
-              records, educational RAG recovery guidance, and SHA-256 audit
-              governance.
+              Seamless outpatient scheduling, doctor-verified health records,
+              guided post-care support, and secure clinic operations.
             </p>
 
             {/* 3 SRDS-Aligned Architecture Metrics */}
@@ -442,9 +451,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                 </div>
               </div>
               <div>
-                <div className="text-xl font-bold text-white">SHA-256</div>
+                <div className="text-xl font-bold text-white">Verified</div>
                 <div className="text-xs text-emerald-100/75">
-                  Hash-Chained Audit
+                  PMC &amp; Clinic Privacy
                 </div>
               </div>
             </div>
@@ -503,39 +512,39 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
         </div>
       </section>
 
-      {/* SECTION 2: 30% SRDS CORE WORKSPACE PILLARS */}
+      {/* CORE WORKSPACE PILLARS */}
       <Reveal className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl bg-[#1B3B35] p-6 text-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-emerald-100">
+          <div className="clinical-card p-6">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-[#CBD8D1] bg-[#F2F6F4] text-[#0F3D2E]">
               <PhoneCall className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-bold">Post-Care AI &amp; Escalation</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/85">
-              Grounded RAG recovery guidance with source citations, dosage
-              refusals, emergency alerts, and staff callback tickets.
+            <h3 className="text-base font-bold text-slate-900">Post-Care AI &amp; Callbacks</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              Verified recovery guidance with source citations, safety checks,
+              urgent alerts, and direct staff callback requests.
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#142D28] p-6 text-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-emerald-300">
+          <div className="clinical-card p-6">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-[#CBD8D1] bg-[#F2F6F4] text-[#0F3D2E]">
               <Stethoscope className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-bold">Doctor Queue &amp; Verified EHR</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/80">
-              Today&apos;s queue KPIs, late-standby flags, overrun alerts,
-              conflict resolution, and physician-signed ICD-10 charts.
+            <h3 className="text-base font-bold text-slate-900">Doctor Queue &amp; Verified EHR</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              Today&apos;s queue tracking, late-standby flags, delay notices,
+              conflict resolution, and physician-signed clinical charts.
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#254E46] p-6 text-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-emerald-100">
+          <div className="clinical-card p-6">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-[#CBD8D1] bg-[#F2F6F4] text-[#0F3D2E]">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-bold">Admin Governance &amp; Audit</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/85">
-              PMC license verification, clinic operational thresholds, RAG
-              knowledge base management, and SHA-256 audit logs.
+            <h3 className="text-base font-bold text-slate-900">Clinic Operations &amp; Records</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              PMC license verification, scheduling policies, care guide
+              management, and clinic activity logs.
             </p>
           </div>
         </div>
@@ -634,7 +643,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  Approve Doctor Care-Guidelines for RAG indexing
+                  Approve Doctor Care-Guidelines for patient use
                 </li>
               </ul>
             </div>
@@ -663,8 +672,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
             },
             {
               icon: ShieldCheck,
-              title: 'Admin Governance & Audit',
-              desc: 'PMC verification toggles, user active toggles, cosine threshold settings, and SHA-256 audit trail.',
+              title: 'Clinic Operations & Oversight',
+              desc: 'PMC verification toggles, user active toggles, care matching settings, and activity records.',
             },
           ].map((item) => {
             const Icon = item.icon
@@ -802,16 +811,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                 filteredDoctors.map((doc, idx) => (
                   <div
                     key={doc.doctor_id ?? doc.id ?? idx}
-                    className="clinical-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center transition-all duration-300 hover:-translate-y-1 hover:border-[#1B3B35]/40 hover:shadow-md"
+                    className="clinical-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center transition-colors duration-150 hover:border-[#0F3D2E]/40"
                   >
                     <div className="flex items-center gap-4">
                       <img
-                        src={DOCTOR_PHOTOS[idx % DOCTOR_PHOTOS.length]}
+                        src={getDoctorPhoto(doc.doctor_id ?? idx + 1, {
+                          avatarUrl: doc.avatar_url,
+                          gender: doc.gender,
+                          fullName: doc.full_name,
+                        })}
                         alt={doc.full_name}
-                        className="h-20 w-20 shrink-0 rounded-2xl border border-[#E2E8F0] object-cover object-top"
+                        className="h-20 w-20 shrink-0 rounded-xl border border-[#E2E8F0] object-cover object-top"
                       />
                       <div>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#CBD8D1] bg-[#F2F6F4] px-2 py-0.5 text-[11px] font-medium text-[#0F3D2E]">
                           <ShieldCheck className="h-3 w-3" />
                           PMC Verified
                         </span>
@@ -879,53 +892,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
         className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8"
       >
         <div className="grid overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-sm lg:grid-cols-12">
-          {/* Left Deep Forest Green Hero Panel */}
-          <div className="relative flex flex-col justify-between bg-[#1B3B35] p-8 text-white sm:p-10 lg:col-span-5">
-            <div className="space-y-5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Role-Based Clinical Access (RBAC)
-              </span>
-              <h2 className="text-3xl font-bold leading-tight">
-                Sign In to MediFront AI
-              </h2>
-              <p className="text-sm leading-relaxed text-emerald-100/80">
-                Access your dedicated Patient Portal, Doctor Command Center, or
-                Admin Governance Dashboard with role-based security.
-              </p>
-
-              <div className="space-y-3 pt-2 text-xs text-emerald-100/85">
-                <div className="flex items-center gap-2.5 rounded-xl bg-white/10 p-3">
-                  <Stethoscope className="h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>
-                    <strong>Doctor:</strong> Queue KPIs, conflict resolver &amp;
-                    Verified EHR authoring
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5 rounded-xl bg-white/10 p-3">
-                  <FileHeart className="h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>
-                    <strong>Patient:</strong> Slot booking, read-only EHR &amp;
-                    Grounded Post-Care AI
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5 rounded-xl bg-white/10 p-3">
-                  <CalendarCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>
-                    <strong>Admin:</strong> Physician verification, RAG KB &amp;
-                    SHA-256 audit log
-                  </span>
-                </div>
+          {/* Left Deep Forest Green Doctor Visual Panel */}
+          <div className="relative min-h-[320px] overflow-hidden bg-[#1B3B35] text-white lg:col-span-5">
+            <img
+              src="/images/hero-doctor.jpg"
+              alt="MediFront AI Physician"
+              className="h-full w-full object-cover object-top"
+            />
+            <div className="absolute inset-0 bg-[#0F3D2E]/40" />
+            <div className="absolute inset-x-0 bottom-0 p-8 sm:p-10">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-[#1B3B35]/80 px-3 py-1 text-[11px] font-semibold text-emerald-200 backdrop-blur-sm">
+                <Stethoscope className="h-3.5 w-3.5" />
+                MediFront AI Clinic
               </div>
-            </div>
-
-            <div className="mt-8 border-t border-white/15 pt-5 text-xs text-emerald-200/75">
-              Protected by Role-Based Access Control &amp; Audit Logging
+              <h2 className="mt-3 text-2xl font-bold leading-tight text-white sm:text-3xl">
+                {mode === 'login' ? 'Welcome Back' : 'Create Patient Account'}
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
+                Compassionate outpatient care, verified health records, and
+                post-care support in one place.
+              </p>
             </div>
           </div>
 
           {/* Right Split-Screen Auth Form Card */}
-          <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-7">
+          <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-7">
             <div>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -936,8 +927,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                   </h3>
                   <p className="mt-1 text-xs text-slate-500">
                     {mode === 'login'
-                      ? 'Access your dedicated clinical workspace securely.'
-                      : 'Register to auto-generate a unique MRN-XXXX record.'}
+                      ? 'Sign in with your registered email and password.'
+                      : 'Fill in your details below to register as a patient.'}
                   </p>
                 </div>
 
@@ -992,7 +983,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Email Address
+                      Email Address <span className="font-bold text-rose-600">*</span>
                     </label>
                     <div className="relative">
                       <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -1009,18 +1000,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
 
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Password
+                      Password <span className="font-bold text-rose-600">*</span>
                     </label>
                     <div className="relative">
                       <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                       <input
-                        type="password"
+                        type={showLoginPassword ? 'text' : 'password'}
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="clinical-input pl-10"
+                        className="clinical-input pl-10 pr-10"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showLoginPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -1034,11 +1037,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                <form onSubmit={handleRegisterSubmit} className="space-y-4">
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">
-                        Full Name *
+                        Full Name <span className="font-bold text-rose-600">*</span>
                       </label>
                       <div className="relative">
                         <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -1056,7 +1059,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">
-                        Email *
+                        Email <span className="font-bold text-rose-600">*</span>
                       </label>
                       <input
                         type="email"
@@ -1072,22 +1075,112 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                   </div>
 
                   <div className="grid gap-3.5 sm:grid-cols-2">
+                    <div
+                      className="relative"
+                      onMouseEnter={() => setPasswordHovered(true)}
+                      onMouseLeave={() => setPasswordHovered(false)}
+                    >
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">
+                        Password <span className="font-bold text-rose-600">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showRegPassword ? 'text' : 'password'}
+                          required
+                          minLength={8}
+                          value={regForm.password}
+                          onFocus={() => setPasswordFocused(true)}
+                          onBlur={() => setPasswordFocused(false)}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, password: e.target.value })
+                          }
+                          placeholder="Min 8 strong characters"
+                          className="clinical-input pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showRegPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+
+                      {showPasswordRules && (
+                        <div className="mt-2 rounded-xl border border-[#E2E8F0] bg-[#F4F7F6] p-3 shadow-sm">
+                          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                            Password Requirements
+                          </p>
+                          <ul className="space-y-1 text-xs">
+                            {passwordRules.map((rule) => (
+                              <li
+                                key={rule.id}
+                                className={`flex items-center gap-1.5 ${
+                                  rule.met ? 'text-emerald-700 font-medium' : 'text-slate-600'
+                                }`}
+                              >
+                                {rule.met ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                ) : (
+                                  <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                                )}
+                                <span>{rule.label}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">
-                        Password *
+                        Confirm Password <span className="font-bold text-rose-600">*</span>
                       </label>
-                      <input
-                        type="password"
-                        required
-                        minLength={6}
-                        value={regForm.password}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, password: e.target.value })
-                        }
-                        placeholder="Min 6 characters"
-                        className="clinical-input"
-                      />
+                      <div className="relative">
+                        <input
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          required
+                          minLength={8}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Re-enter password"
+                          className="clinical-input pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                      {confirmPassword.length > 0 && (
+                        <p
+                          className={`mt-1.5 text-xs font-medium ${
+                            confirmPassword === regForm.password
+                              ? 'text-emerald-700'
+                              : 'text-rose-600'
+                          }`}
+                        >
+                          {confirmPassword === regForm.password
+                            ? 'Passwords match.'
+                            : 'Passwords do not match.'}
+                        </p>
+                      )}
                     </div>
+                  </div>
+
+                  <div className="grid gap-3.5 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">
                         Phone
@@ -1102,9 +1195,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                         className="clinical-input"
                       />
                     </div>
-                  </div>
-
-                  <div className="grid gap-3.5 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">
                         Gender
@@ -1122,42 +1212,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                         <option value="Other">Other</option>
                       </select>
                     </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-600">
-                        Blood Group
-                      </label>
-                      <select
-                        value={regForm.blood_group}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, blood_group: e.target.value })
-                        }
-                        className="clinical-input"
-                      >
-                        <option value="">Select blood group</option>
-                        {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(
-                          (bg) => (
-                            <option key={bg} value={bg}>
-                              {bg}
-                            </option>
-                          )
-                        )}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      Known Allergies (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={regForm.allergies}
-                      onChange={(e) =>
-                        setRegForm({ ...regForm, allergies: e.target.value })
-                      }
-                      placeholder="e.g., Penicillin, Sulfa drugs (or None)"
-                      className="clinical-input"
-                    />
                   </div>
 
                   <button
@@ -1167,67 +1221,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                   >
                     <UserPlus className="h-4 w-4" />
                     {loading
-                      ? 'Creating Patient Record...'
-                      : 'Register & Generate MRN'}
+                      ? 'Creating Patient Account...'
+                      : 'Create Patient Account'}
                   </button>
                 </form>
               )}
-            </div>
-
-            {/* Animated Clinical Workspace Showcase Card */}
-            <div className="mt-7 border-t border-white/10 pt-6">
-              <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-gradient-to-br from-[#F4F7F6] via-white to-[#EEF4F2] p-4 shadow-sm transition-all duration-300 hover:border-[#1B3B35]/35 hover:shadow-md">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1B3B35]">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    Clinical Platform Highlights
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {ROLE_ANIMATION_CARDS.map((item, idx) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveRoleCard(idx)}
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-all duration-200 ${
-                          activeRoleCard === idx
-                            ? 'bg-[#1B3B35] text-white shadow-sm'
-                            : 'bg-white text-slate-600 border border-[#E2E8F0] hover:border-[#1B3B35]/40'
-                        }`}
-                      >
-                        {item.role.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {(() => {
-                  const current = ROLE_ANIMATION_CARDS[activeRoleCard]
-                  const RoleIcon = current.icon
-                  return (
-                    <div
-                      key={current.id}
-                      className="animate-fade-up flex items-start gap-3.5 rounded-xl border border-[#E2E8F0] bg-white p-3.5"
-                    >
-                      <div className="animate-float-gentle flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1B3B35] text-emerald-300 shadow-sm">
-                        <RoleIcon className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="animate-text-swap flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-slate-900">
-                            {current.title}
-                          </span>
-                          <span className="rounded-full bg-[#EEF4F2] px-2.5 py-0.5 text-[10px] font-semibold text-[#1B3B35]">
-                            {current.badge}
-                          </span>
-                        </div>
-                        <p className="animate-fade-up-1 mt-1 text-xs leading-relaxed text-slate-600">
-                          {current.detail}
-                        </p>
-                      </div>
-                    </div>
-                  )
-                })()}
-              </div>
             </div>
           </div>
         </div>

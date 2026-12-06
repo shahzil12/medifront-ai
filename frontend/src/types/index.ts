@@ -5,10 +5,44 @@ export interface User {
   full_name: string
   email: string
   role: UserRole
+  phone?: string | null
+  gender?: string | null
+  avatar_url?: string | null
   mrn?: string
   patient_id?: number
+  blood_group?: string | null
+  allergies?: string | null
   doctor_id?: number
+  specialty?: string | null
+  pmc_license?: string | null
   is_active?: boolean
+}
+
+export interface UpdateProfilePayload {
+  full_name?: string
+  phone?: string
+  gender?: string
+  avatar_url?: string
+  blood_group?: string
+  allergies?: string
+  specialty?: string
+  pmc_license?: string
+}
+
+export interface ChangePasswordPayload {
+  current_password: string
+  new_password: string
+}
+
+export interface CreateDoctorPayload {
+  full_name: string
+  email: string
+  password: string
+  specialty: string
+  pmc_license: string
+  phone?: string
+  gender?: string
+  is_verified?: boolean
 }
 
 export interface LoginResponse {
@@ -43,6 +77,8 @@ export interface DoctorSummary {
   doctor_id: number
   id?: number
   full_name: string
+  gender?: string | null
+  avatar_url?: string | null
   specialty: string
   pmc_license: string
   is_verified?: boolean
@@ -54,6 +90,30 @@ export interface TimeSlot {
   label?: string
   is_available: boolean
   reason?: string
+}
+
+export interface WorkingHourRule {
+  id: number
+  doctor_id: number
+  weekday: number
+  start_time: string
+  end_time: string
+  slot_minutes: number
+}
+
+export interface CreateWorkingHoursPayload {
+  weekday?: number
+  weekdays?: number[]
+  start_time: string
+  end_time: string
+  slot_minutes: number
+}
+
+export interface UpdateWorkingHourPayload {
+  weekday?: number
+  start_time?: string
+  end_time?: string
+  slot_minutes?: number
 }
 
 export interface BookAppointmentPayload {
@@ -70,6 +130,8 @@ export interface Appointment {
   patient_name?: string
   doctor_id?: number
   doctor_name?: string
+  doctor_gender?: string | null
+  doctor_avatar_url?: string | null
   doctor_specialty?: string
   slot_start: string
   slot_end?: string
@@ -176,20 +238,100 @@ export interface RagCitation {
 export interface RagChatResponse {
   reply: string
   citations: Array<RagCitation | string>
+  source_chunk_ids?: number[]
   disclaimer?: string
   escalated: boolean
+  risk_level?: string
+  escalation_id?: number
+  alert_dispatched?: boolean
   refusal: boolean
+  refusal_reason?: string
+  greeting?: boolean
+  no_grounded_answer?: boolean
+  grounded?: boolean
+  grounding_failed?: boolean
+  threshold?: number
+  debug_info?: Record<string, unknown>
+  session_id?: number | null
 }
+
+export interface PersistedChatMessage {
+  message_id: number
+  role: 'user' | 'assistant'
+  content: string
+  source_chunk_ids: number[]
+  citations?: string[]
+  grounded: boolean
+  disclaimer?: string | null
+  created_at: string
+}
+
+export interface PersistedChatSession {
+  session_id: number
+  started_at: string
+  ended_at?: string | null
+  messages: PersistedChatMessage[]
+}
+
+export interface SpecialtyItem {
+  id: number
+  name: string
+  intake_protocol?: string | null
+}
+
+export type KnowledgeLifecycleStatus =
+  | 'Uploaded'
+  | 'Validating'
+  | 'Parsing'
+  | 'Embedding'
+  | 'Indexed'
+  | 'Rejected'
+  | 'Failed'
+  | 'Archived'
 
 export interface RagKnowledgeDoc {
   id?: number
   doc_id?: number
   title: string
   category: string
+  specialty_id?: number | null
+  specialty_name?: string | null
+  doctor_id?: number | null
+  file_path?: string | null
+  status?: KnowledgeLifecycleStatus | string
+  error_message?: string | null
+  chunk_count?: number
   content: string
   is_approved: boolean
   created_at?: string
+  updated_at?: string
   approved_by?: string | null
+  message?: string
+}
+
+export interface RetrievedChunkItem {
+  chunk_id: number
+  doc_id?: number | null
+  instruction_id?: number | null
+  patient_id?: number | null
+  specialty_id?: number | null
+  specialty_name?: string | null
+  title: string
+  category: string
+  source_label: string
+  chunk_index: number
+  chunk_text: string
+  score: number
+  meets_threshold: boolean
+}
+
+export interface RagRetrieveResponse {
+  query: string
+  scope: string
+  threshold: number
+  no_grounded_answer: boolean
+  chunks: RetrievedChunkItem[]
+  excluded_chunks?: RetrievedChunkItem[]
 }
 
 export interface QueueAppointment {
@@ -202,8 +344,16 @@ export interface QueueAppointment {
   slot_end?: string
   reason?: string
   status: string
+  notice_message?: string | null
   is_late_standby?: boolean
   channel?: string
+}
+
+export interface DoctorEditAppointmentPayload {
+  slot_start?: string
+  reason?: string
+  status?: string
+  notice_message?: string
 }
 
 export interface DoctorTodayDashboard {
@@ -227,6 +377,9 @@ export interface EscalationItem {
   patient_id?: number
   patient_name?: string
   mrn?: string
+  trigger_type?: string
+  risk_level?: string
+  chat_session_id?: number | null
   reason: string
   status: string
   created_at?: string
@@ -239,6 +392,7 @@ export interface AdminOverview {
   total_doctors: number
   today_appointments: number
   indexed_knowledge_docs: number
+  indexed_chunks?: number
   open_escalations: number
 }
 
@@ -247,6 +401,8 @@ export interface AdminDoctorItem {
   user_id: number
   full_name: string
   email: string
+  gender?: string | null
+  avatar_url?: string | null
   specialty: string
   pmc_license: string
   is_verified: boolean

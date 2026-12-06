@@ -3,18 +3,18 @@ import React from 'react'
 type BadgeVariant = 'emerald' | 'blue' | 'amber' | 'red' | 'slate'
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  blue: 'bg-sky-50 text-sky-700 border-sky-200',
-  amber: 'bg-amber-50 text-amber-800 border-amber-200',
-  red: 'bg-rose-50 text-rose-700 border-rose-200',
-  slate: 'bg-slate-100 text-slate-700 border-slate-200',
+  emerald: 'bg-[#F2F6F4] text-[#0F3D2E] border-[#CBD8D1]',
+  blue: 'bg-slate-50 text-slate-700 border-[#E2E8F0]',
+  amber: 'bg-[#FAF8F2] text-[#7A5915] border-[#E7DEC8]',
+  red: 'bg-[#FDF4F4] text-[#8B2635] border-[#EBD2D5]',
+  slate: 'bg-slate-50 text-slate-600 border-[#E2E8F0]',
 }
 
 const DOT_CLASSES: Record<BadgeVariant, string> = {
-  emerald: 'bg-emerald-500',
-  blue: 'bg-sky-500',
-  amber: 'bg-amber-500',
-  red: 'bg-rose-500',
+  emerald: 'bg-[#0F3D2E]',
+  blue: 'bg-slate-500',
+  amber: 'bg-[#9A711D]',
+  red: 'bg-[#9B2C3D]',
   slate: 'bg-slate-400',
 }
 
@@ -70,13 +70,13 @@ interface StatusBadgeProps {
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
   label,
   variant,
-  showDot = true,
+  showDot = false,
   className = '',
 }) => {
   const resolved = variant ?? inferStatusVariant(label)
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${VARIANT_CLASSES[resolved]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${VARIANT_CLASSES[resolved]} ${className}`}
     >
       {showDot && (
         <span className={`h-1.5 w-1.5 rounded-full ${DOT_CLASSES[resolved]}`} />

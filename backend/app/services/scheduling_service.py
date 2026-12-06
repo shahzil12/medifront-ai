@@ -25,18 +25,14 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
     settings = get_clinic_settings(db)
     min_allowed_time = datetime.now() + timedelta(minutes=settings.min_notice_minutes)
 
-    wh = (
+    wh_list = (
         db.query(WorkingHour)
         .filter(WorkingHour.doctor_id == doctor_id, WorkingHour.weekday == target_date.weekday())
-        .first()
+        .order_by(WorkingHour.start_time.asc())
+        .all()
     )
-    if not wh:
+    if not wh_list:
         return {"doctor_id": doctor_id, "date": date_str, "slots": []}
-
-    start_h, start_m = map(int, wh.start_time.split(":"))
-    end_h, end_m = map(int, wh.end_time.split(":"))
-    cursor = datetime.combine(target_date, datetime.min.time()).replace(hour=start_h, minute=start_m)
-    end_dt = datetime.combine(target_date, datetime.min.time()).replace(hour=end_h, minute=end_m)
 
     day_start = datetime.combine(target_date, datetime.min.time())
     day_end = day_start + timedelta(days=1)
@@ -54,16 +50,28 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
     booked_starts = {a.slot_start.strftime("%H:%M") for a in booked}
 
     slots = []
-    while cursor + timedelta(minutes=wh.slot_minutes) <= end_dt:
-        time_label = cursor.strftime("%H:%M")
-        is_free = (time_label not in booked_starts) and (cursor >= min_allowed_time)
-        slots.append({
-            "slot_start": cursor.isoformat(),
-            "slot_end": (cursor + timedelta(minutes=wh.slot_minutes)).isoformat(),
-            "label": time_label,
-            "is_available": is_free,
-        })
-        cursor += timedelta(minutes=wh.slot_minutes)
+    seen_starts: set[str] = set()
+    for wh in wh_list:
+        start_h, start_m = map(int, wh.start_time.split(":"))
+        end_h, end_m = map(int, wh.end_time.split(":"))
+        slot_mins = wh.slot_minutes if wh.slot_minutes and wh.slot_minutes > 0 else 30
+        cursor = datetime.combine(target_date, datetime.min.time()).replace(hour=start_h, minute=start_m)
+        end_dt = datetime.combine(target_date, datetime.min.time()).replace(hour=end_h, minute=end_m)
+
+        while cursor + timedelta(minutes=slot_mins) <= end_dt:
+            time_label = cursor.strftime("%H:%M")
+            if time_label not in seen_starts:
+                seen_starts.add(time_label)
+                is_free = (time_label not in booked_starts) and (cursor >= min_allowed_time)
+                slots.append({
+                    "slot_start": cursor.isoformat(),
+                    "slot_end": (cursor + timedelta(minutes=slot_mins)).isoformat(),
+                    "label": time_label,
+                    "is_available": is_free,
+                })
+            cursor += timedelta(minutes=slot_mins)
+
+    slots.sort(key=lambda s: s["slot_start"])
 
     return {
         "doctor_id": doctor_id,

@@ -1,11 +1,13 @@
 from datetime import datetime, timedelta
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
+from app.adapters.alert_adapter import alert_manager
 from app.adapters.audit_adapter import enqueue_audit
 from app.database import get_db
 from app.deps import require_role
-from app.models import Appointment, AuditLog, ClinicSetting, Doctor, EscalationCase, KnowledgeDoc, Patient, User
+from app.models import Appointment, AuditLog, ClinicSetting, Doctor, DocumentChunk, EscalationCase, KnowledgeDoc, Patient, User
+from app.routers.auth import pwd_context, validate_strong_password
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin & Monitoring Dashboard"])
 
@@ -17,6 +19,18 @@ class ClinicSettingsUpdateRequest(BaseModel):
     min_notice_minutes: int
     late_grace_minutes: int
     cosine_threshold: float
+    escalation_keywords: list[str] | None = None
+
+
+class CreateDoctorRequest(BaseModel):
+    full_name: str
+    email: EmailStr
+    password: str
+    specialty: str
+    pmc_license: str
+    phone: str | None = None
+    gender: str | None = None
+    is_verified: bool = True
 
 @router.get("/overview")
 def admin_overview(current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
@@ -27,7 +41,8 @@ def admin_overview(current_user: User = Depends(require_role("admin")), db: Sess
         "total_patients": db.query(Patient).count(),
         "total_doctors": db.query(Doctor).count(),
         "today_appointments": db.query(Appointment).filter(Appointment.slot_start >= today_start, Appointment.slot_start < today_end).count(),
-        "indexed_knowledge_docs": db.query(KnowledgeDoc).count(),
+        "indexed_knowledge_docs": db.query(KnowledgeDoc).filter(KnowledgeDoc.patient_id.is_(None), KnowledgeDoc.status == "Indexed").count(),
+        "indexed_chunks": db.query(DocumentChunk).count(),
         "open_escalations": db.query(EscalationCase).filter(EscalationCase.status == "Open").count(),
     }
     return {**metrics, "metrics": metrics}
@@ -41,6 +56,8 @@ def admin_doctors_directory(current_user: User = Depends(require_role("admin")),
             "user_id": d.user.id,
             "full_name": d.user.full_name,
             "email": d.user.email,
+            "gender": d.user.gender,
+            "avatar_url": d.user.avatar_url,
             "specialty": d.specialty,
             "pmc_license": d.pmc_license,
             "is_verified": d.is_verified,
@@ -48,6 +65,71 @@ def admin_doctors_directory(current_user: User = Depends(require_role("admin")),
         }
         for d in doctors
     ]
+
+
+@router.post("/doctors", status_code=status.HTTP_201_CREATED)
+def admin_create_doctor(
+    payload: CreateDoctorRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    if not payload.full_name.strip() or not payload.specialty.strip() or not payload.pmc_license.strip():
+        raise HTTPException(status_code=400, detail="Full name, specialty, and PMC license are required.")
+
+    validate_strong_password(payload.password)
+
+    existing_user = db.query(User).filter(User.email == payload.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="A user with this email already exists.")
+
+    pmc_clean = payload.pmc_license.strip()
+    existing_pmc = db.query(Doctor).filter(Doctor.pmc_license == pmc_clean).first()
+    if existing_pmc:
+        raise HTTPException(status_code=400, detail="A physician with this PMC license is already registered.")
+
+    user = User(
+        full_name=payload.full_name.strip(),
+        email=payload.email,
+        phone=payload.phone.strip() if payload.phone else None,
+        gender=payload.gender.strip() if payload.gender else None,
+        hashed_password=pwd_context.hash(payload.password),
+        role="doctor",
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+
+    doctor = Doctor(
+        user_id=user.id,
+        specialty=payload.specialty.strip(),
+        pmc_license=pmc_clean,
+        is_verified=payload.is_verified,
+    )
+    db.add(doctor)
+    db.commit()
+    db.refresh(doctor)
+
+    enqueue_audit(
+        background_tasks,
+        current_user.email,
+        "admin",
+        "DOCTOR_CREATED",
+        f"Doctor:{doctor.pmc_license}",
+        f"Added physician {user.full_name} ({doctor.specialty}, verified={doctor.is_verified})",
+    )
+    return {
+        "doctor_id": doctor.id,
+        "user_id": user.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "gender": user.gender,
+        "avatar_url": user.avatar_url,
+        "specialty": doctor.specialty,
+        "pmc_license": doctor.pmc_license,
+        "is_verified": doctor.is_verified,
+        "is_active": user.is_active,
+    }
 
 @router.patch("/doctors/{doctor_id}/verify")
 def toggle_doctor_verification(
@@ -104,15 +186,24 @@ def toggle_user_active_status(
     return {"user_id": target.id, "is_active": target.is_active, "flagged_future_appointments": flagged_count}
 
 @router.get("/escalations")
-def list_escalations(current_user: User = Depends(require_role("admin", "doctor")), db: Session = Depends(get_db)):
-    cases = db.query(EscalationCase).order_by(EscalationCase.created_at.desc()).all()
+def list_escalations(current_user: User = Depends(require_role("admin", "doctor", "staff")), db: Session = Depends(get_db)):
+    q = db.query(EscalationCase)
+    if current_user.role == "doctor" and current_user.doctor_profile:
+        q = q.filter(
+            (EscalationCase.doctor_id.is_(None)) | (EscalationCase.doctor_id == current_user.doctor_profile.id)
+        )
+    cases = q.order_by(EscalationCase.created_at.desc()).all()
     return [
         {
             "id": c.id,
             "patient_email": c.patient_email,
             "patient_name": c.patient_email,
             "mrn": c.mrn,
+            "patient_id": c.patient_id,
+            "doctor_id": c.doctor_id,
+            "chat_session_id": c.chat_session_id,
             "trigger_type": c.trigger_type,
+            "risk_level": c.risk_level or "Medium",
             "summary": c.summary,
             "reason": c.summary,
             "status": c.status,
@@ -122,12 +213,17 @@ def list_escalations(current_user: User = Depends(require_role("admin", "doctor"
         for c in cases
     ]
 
+@router.get("/alerts/recent")
+def list_recent_alerts(current_user: User = Depends(require_role("admin", "doctor", "staff"))):
+    doctor_id = current_user.doctor_profile.id if current_user.doctor_profile else None
+    return alert_manager.get_recent_alerts(role=current_user.role, doctor_id=doctor_id)
+
 @router.patch("/escalations/{escalation_id}/resolve")
 def resolve_escalation(
     escalation_id: int,
     payload: EscalationResolveRequest,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(require_role("admin", "doctor")),
+    current_user: User = Depends(require_role("admin", "doctor", "staff")),
     db: Session = Depends(get_db),
 ):
     case = db.query(EscalationCase).filter(EscalationCase.id == escalation_id).first()
@@ -166,6 +262,8 @@ def update_clinic_settings(
     settings.min_notice_minutes = payload.min_notice_minutes
     settings.late_grace_minutes = payload.late_grace_minutes
     settings.cosine_threshold = payload.cosine_threshold
+    if payload.escalation_keywords is not None:
+        settings.escalation_keywords = [k.strip() for k in payload.escalation_keywords if k.strip()]
     db.commit()
     db.refresh(settings)
     enqueue_audit(background_tasks, current_user.email, "admin", "CLINIC_SETTINGS_UPDATED", "ClinicSettings", f"min_notice={payload.min_notice_minutes}m")
