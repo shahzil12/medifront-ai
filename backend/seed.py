@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta
 from passlib.context import CryptContext
+from app.adapters.audit_adapter import enqueue_audit
 from app.database import Base, SessionLocal, engine
-from app.models import Appointment, AuditLog, Doctor, EHREntry, KnowledgeDoc, Patient, User, WorkingHour
+from app.models import Appointment, Doctor, EHREntry, KnowledgeDoc, Patient, User, WorkingHour
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -65,6 +66,7 @@ def run_seed():
     patient = Patient(
         user_id=pat_user.id,
         mrn="MRN-1001",
+        full_name="Usman Tariq",
         blood_group="O+",
         allergies="Penicillin",
     )
@@ -120,17 +122,16 @@ def run_seed():
         ),
     ])
 
-    # 8. Initial Audit Log
-    db.add(AuditLog(
-        actor_email="system@medifront.ai",
-        actor_role="admin",
-        action="SYSTEM_SEED",
-        resource="Database",
-        details="Initial demo accounts, EHR, and RAG knowledge protocols seeded.",
-    ))
-
     db.commit()
     db.close()
+    enqueue_audit(
+        None,
+        "system@medifront.ai",
+        "admin",
+        "SYSTEM_SEED",
+        "Database",
+        "Initial demo accounts, EHR, and RAG knowledge protocols seeded.",
+    )
     print("Seed completed successfully! Tables created & demo data added.")
 
 if __name__ == "__main__":

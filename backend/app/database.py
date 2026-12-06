@@ -18,7 +18,16 @@ elif raw_url.startswith("postgresql://"):
 
 DATABASE_URL = raw_url
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+if DATABASE_URL.startswith("sqlite"):
+    connect_args = {"check_same_thread": False}
+else:
+    connect_args = {}
+    if "supabase.com" in DATABASE_URL and "sslmode=" not in DATABASE_URL:
+        connect_args["sslmode"] = "require"
+    if ":6543" in DATABASE_URL:
+        # Disable server-side prepared statements when using Supabase Transaction Pooler
+        connect_args["prepare_threshold"] = None
+
 engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

@@ -72,6 +72,21 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
         "slots": slots,
     }
 
+def _to_naive_local(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def _get_slot_minutes(db: Session, doctor_id: int, weekday: int) -> int:
+    wh = (
+        db.query(WorkingHour)
+        .filter(WorkingHour.doctor_id == doctor_id, WorkingHour.weekday == weekday)
+        .first()
+    )
+    return wh.slot_minutes if wh and wh.slot_minutes else 30
+
+
 def book_appointment_atomic(
     db: Session,
     current_user: User,
@@ -80,6 +95,7 @@ def book_appointment_atomic(
     reason: str,
     channel: str = "Web",
 ) -> Appointment:
+    slot_start = _to_naive_local(slot_start)
     settings = get_clinic_settings(db)
     if slot_start < datetime.now() + timedelta(minutes=settings.min_notice_minutes):
         raise HTTPException(
@@ -105,11 +121,12 @@ def book_appointment_atomic(
     if conflict:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This time slot is already booked")
 
+    slot_minutes = _get_slot_minutes(db, doctor.id, slot_start.weekday())
     appt = Appointment(
         doctor_id=doctor.id,
         patient_id=patient.id,
         slot_start=slot_start,
-        slot_end=slot_start + timedelta(minutes=30),
+        slot_end=slot_start + timedelta(minutes=slot_minutes),
         channel=channel,
         reason=reason,
         status="Confirmed",
@@ -128,6 +145,8 @@ def doctor_resolve_conflict_appointment(
     new_slot_start: datetime | None = None,
 ) -> Appointment:
     doctor = db.query(Doctor).filter(Doctor.user_id == doctor_user.id).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor profile not found")
     appt = db.query(Appointment).filter(Appointment.id == appointment_id, Appointment.doctor_id == doctor.id).first()
     if not appt:
         raise HTTPException(status_code=404, detail="Appointment not found for this physician")
@@ -136,9 +155,11 @@ def doctor_resolve_conflict_appointment(
         appt.status = "Cancelled"
         appt.notice_message = f"Cancelled by Dr. {doctor_user.full_name}: {reason}"
     elif action == "move" and new_slot_start:
-        appt.slot_start = new_slot_start
-        appt.slot_end = new_slot_start + timedelta(minutes=30)
-        appt.notice_message = f"Rescheduled to {new_slot_start.strftime('%Y-%m-%d %H:%M')} by Dr. {doctor_user.full_name}: {reason}"
+        normalized_start = _to_naive_local(new_slot_start)
+        slot_minutes = _get_slot_minutes(db, doctor.id, normalized_start.weekday())
+        appt.slot_start = normalized_start
+        appt.slot_end = normalized_start + timedelta(minutes=slot_minutes)
+        appt.notice_message = f"Rescheduled to {normalized_start.strftime('%Y-%m-%d %H:%M')} by Dr. {doctor_user.full_name}: {reason}"
     else:
         raise HTTPException(status_code=400, detail="Provide action='cancel' or action='move' with new_slot_start")
 

@@ -23,15 +23,14 @@ def admin_overview(current_user: User = Depends(require_role("admin")), db: Sess
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     today_end = today_start + timedelta(days=1)
 
-    return {
-        "metrics": {
-            "total_patients": db.query(Patient).count(),
-            "total_doctors": db.query(Doctor).count(),
-            "today_appointments": db.query(Appointment).filter(Appointment.slot_start >= today_start, Appointment.slot_start < today_end).count(),
-            "indexed_knowledge_docs": db.query(KnowledgeDoc).count(),
-            "open_escalations": db.query(EscalationCase).filter(EscalationCase.status == "Open").count(),
-        }
+    metrics = {
+        "total_patients": db.query(Patient).count(),
+        "total_doctors": db.query(Doctor).count(),
+        "today_appointments": db.query(Appointment).filter(Appointment.slot_start >= today_start, Appointment.slot_start < today_end).count(),
+        "indexed_knowledge_docs": db.query(KnowledgeDoc).count(),
+        "open_escalations": db.query(EscalationCase).filter(EscalationCase.status == "Open").count(),
     }
+    return {**metrics, "metrics": metrics}
 
 @router.get("/doctors")
 def admin_doctors_directory(current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
@@ -111,9 +110,11 @@ def list_escalations(current_user: User = Depends(require_role("admin", "doctor"
         {
             "id": c.id,
             "patient_email": c.patient_email,
+            "patient_name": c.patient_email,
             "mrn": c.mrn,
             "trigger_type": c.trigger_type,
             "summary": c.summary,
+            "reason": c.summary,
             "status": c.status,
             "resolution_note": c.resolution_note,
             "created_at": c.created_at.isoformat(),
@@ -177,7 +178,9 @@ def admin_audit_logs(limit: int = 50, current_user: User = Depends(require_role(
         {
             "id": log.id,
             "actor_email": log.actor_email,
+            "actor": log.actor_email,
             "actor_role": log.actor_role,
+            "role": log.actor_role,
             "action": log.action,
             "resource": log.resource,
             "details": log.details,

@@ -100,8 +100,16 @@ def answer_post_care_query(db: Session, current_user: User, message: str, model_
                 citations.append(corpus_sources[idx])
 
     if not retrieved_chunks:
-        retrieved_chunks = [corpus_texts[0]]
-        citations = [corpus_sources[0]]
+        return {
+            "reply": (
+                "I could not find verified clinic guidelines or records matching that question. "
+                "Please rephrase your post-care question or click 'Request Staff Callback' for assistance from our clinical team."
+            ),
+            "citations": [],
+            "disclaimer": EDUCATIONAL_DISCLAIMER,
+            "escalated": False,
+            "refusal": False,
+        }
 
     reply_text = llm_adapter.generate_grounded_reply(message, retrieved_chunks, model_name)
 

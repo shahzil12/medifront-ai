@@ -80,18 +80,22 @@ def my_appointments(current_user: User = Depends(get_current_user), db: Session 
 
     if current_user.role == "patient":
         patient = db.query(Patient).filter(Patient.user_id == current_user.id).first()
-        appts = db.query(Appointment).filter(Appointment.patient_id == patient.id).order_by(Appointment.slot_start.desc()).all()
+        appts = db.query(Appointment).filter(Appointment.patient_id == patient.id).order_by(Appointment.slot_start.desc()).all() if patient else []
     elif current_user.role == "doctor":
         doctor = db.query(Doctor).filter(Doctor.user_id == current_user.id).first()
-        appts = db.query(Appointment).filter(Appointment.doctor_id == doctor.id).order_by(Appointment.slot_start.desc()).all()
+        appts = db.query(Appointment).filter(Appointment.doctor_id == doctor.id).order_by(Appointment.slot_start.desc()).all() if doctor else []
     else:
         appts = db.query(Appointment).order_by(Appointment.slot_start.desc()).all()
 
     return [
         {
             "id": a.id,
+            "appointment_id": a.id,
+            "doctor_id": a.doctor_id,
             "doctor_name": a.doctor.user.full_name,
             "specialty": a.doctor.specialty,
+            "doctor_specialty": a.doctor.specialty,
+            "patient_id": a.patient_id,
             "patient_name": a.patient.full_name or (a.patient.user.full_name if a.patient.user else "Guest Caller"),
             "mrn": a.patient.mrn,
             "slot_start": a.slot_start.isoformat(),
@@ -115,6 +119,15 @@ def cancel_appointment(
     appt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not appt:
         raise HTTPException(status_code=404, detail="Appointment not found")
+
+    if current_user.role == "patient":
+        if not appt.patient or appt.patient.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="You can only cancel your own appointments")
+    elif current_user.role == "doctor":
+        if not appt.doctor or appt.doctor.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="You can only cancel appointments assigned to you")
+    elif current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Access denied")
 
     appt.status = "Cancelled"
     db.commit()

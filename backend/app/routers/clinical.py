@@ -1,10 +1,12 @@
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from app.adapters.audit_adapter import enqueue_audit
 from app.database import get_db
 from app.deps import get_current_user, require_role
-from app.models import Appointment, AuditLog, Doctor, EHREntry, KnowledgeDoc, Patient, User
+from app.models import Appointment, Doctor, EHREntry, KnowledgeDoc, Patient, User
+from app.services.scheduling_service import get_clinic_settings
 
 router = APIRouter(prefix="/api/v1/clinical", tags=["Doctor Command Center & EHR"])
 
@@ -63,6 +65,7 @@ def doctor_today_queue(
     )
 
     now = datetime.now()
+    settings = get_clinic_settings(db)
     active_overrun_minutes = 0
     for a in appts:
         if a.status == "In Consultation" and now > a.slot_end:
@@ -71,29 +74,40 @@ def doctor_today_queue(
     queue = [
         {
             "appointment_id": a.id,
+            "id": a.id,
             "patient_id": a.patient.id,
-            "patient_name": a.patient.user.full_name,
+            "patient_name": a.patient.full_name or (a.patient.user.full_name if a.patient.user else "Guest Caller"),
             "mrn": a.patient.mrn,
             "blood_group": a.patient.blood_group,
             "allergies": a.patient.allergies,
             "slot_start": a.slot_start.isoformat(),
+            "slot_end": a.slot_end.isoformat(),
             "reason": a.reason,
             "channel": a.channel,
             "status": a.status,
-            "is_late_standby": a.status == "Confirmed" and now > (a.slot_start + timedelta(minutes=15)),
+            "is_late_standby": a.status == "Confirmed" and now > (a.slot_start + timedelta(minutes=settings.late_grace_minutes)),
         }
         for a in appts
     ]
+
+    total_today = len(queue)
+    checked_in = sum(1 for q in queue if q["status"] == "Checked-In")
+    in_consultation = sum(1 for q in queue if q["status"] == "In Consultation")
+    completed = sum(1 for q in queue if q["status"] == "Completed")
 
     return {
         "doctor_name": current_user.full_name,
         "specialty": doctor.specialty,
         "estimated_delay_minutes": active_overrun_minutes,
+        "total_today": total_today,
+        "checked_in": checked_in,
+        "in_consultation": in_consultation,
+        "completed": completed,
         "stats": {
-            "total_today": len(queue),
-            "checked_in": sum(1 for q in queue if q["status"] == "Checked-In"),
-            "in_consultation": sum(1 for q in queue if q["status"] == "In Consultation"),
-            "completed": sum(1 for q in queue if q["status"] == "Completed"),
+            "total_today": total_today,
+            "checked_in": checked_in,
+            "in_consultation": in_consultation,
+            "completed": completed,
         },
         "queue": queue,
     }
@@ -102,6 +116,7 @@ def doctor_today_queue(
 def update_appointment_status(
     appointment_id: int,
     payload: StatusUpdateRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role("doctor", "admin")),
     db: Session = Depends(get_db),
 ):
@@ -112,21 +127,27 @@ def update_appointment_status(
     if not appt:
         raise HTTPException(status_code=404, detail="Appointment not found")
 
+    if current_user.role == "doctor":
+        if not appt.doctor or appt.doctor.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="You can only update appointments assigned to you")
+
     old_status = appt.status
     appt.status = payload.status
-    db.add(AuditLog(
-        actor_email=current_user.email,
-        actor_role=current_user.role,
-        action="APPOINTMENT_STATUS_UPDATED",
-        resource=f"Appointment:{appt.id}",
-        details=f"Changed status from {old_status} to {payload.status}",
-    ))
     db.commit()
+    enqueue_audit(
+        background_tasks,
+        current_user.email,
+        current_user.role,
+        "APPOINTMENT_STATUS_UPDATED",
+        f"Appointment:{appt.id}",
+        f"Changed status from {old_status} to {payload.status}",
+    )
     return {"appointment_id": appt.id, "old_status": old_status, "new_status": appt.status}
 
 @router.post("/ehr", status_code=status.HTTP_201_CREATED)
 def create_ehr_entry(
     payload: EHRCreateRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role("doctor")),
     db: Session = Depends(get_db),
 ):
@@ -171,19 +192,24 @@ def create_ehr_entry(
         ))
 
     if payload.appointment_id:
-        appt = db.query(Appointment).filter(Appointment.id == payload.appointment_id).first()
+        appt = db.query(Appointment).filter(
+            Appointment.id == payload.appointment_id,
+            Appointment.doctor_id == doctor.id,
+            Appointment.patient_id == patient.id,
+        ).first()
         if appt:
             appt.status = "Completed"
 
-    db.add(AuditLog(
-        actor_email=current_user.email,
-        actor_role="doctor",
-        action="EHR_RECORD_CREATED",
-        resource=f"Patient:{patient.mrn}",
-        details=f"Recorded diagnosis ({payload.icd_code}) and prescription ({payload.medication})",
-    ))
     db.commit()
     db.refresh(entry)
+    enqueue_audit(
+        background_tasks,
+        current_user.email,
+        "doctor",
+        "EHR_RECORD_CREATED",
+        f"Patient:{patient.mrn}",
+        f"Recorded diagnosis ({payload.icd_code}) and prescription ({payload.medication})",
+    )
     return {"message": "Verified EHR entry saved and post-care instructions indexed", "ehr_id": entry.id, "mrn": patient.mrn}
 
 @router.get("/ehr/{patient_id}")
@@ -206,18 +232,46 @@ def get_patient_ehr(
         .all()
     )
 
+    patient_name = patient.full_name or (patient.user.full_name if patient.user else "Guest Caller")
+
     return {
         "patient_id": patient.id,
         "mrn": patient.mrn,
-        "full_name": patient.user.full_name,
+        "full_name": patient_name,
+        "phone": patient.user.phone if patient.user else None,
+        "gender": patient.user.gender if patient.user else None,
         "blood_group": patient.blood_group,
         "allergies": patient.allergies,
+        "entries": [
+            {
+                "id": e.id,
+                "appointment_id": e.appointment_id,
+                "created_at": e.created_at.isoformat(),
+                "bp_sys": e.bp_sys,
+                "bp_dia": e.bp_dia,
+                "heart_rate": e.heart_rate,
+                "temp": e.temp,
+                "spo2": e.spo2,
+                "weight": e.weight,
+                "height": e.height,
+                "icd_code": e.icd_code,
+                "diagnosis_description": e.diagnosis_description,
+                "medication": e.medication,
+                "dosage": e.dosage,
+                "frequency": e.frequency,
+                "duration": e.duration,
+                "instructions": e.instructions,
+            }
+            for e in entries
+        ],
         "records": [
             {
                 "id": e.id,
                 "date": e.created_at.isoformat(),
                 "vitals": {
                     "bp": f"{e.bp_sys}/{e.bp_dia}" if e.bp_sys and e.bp_dia else None,
+                    "bp_sys": e.bp_sys,
+                    "bp_dia": e.bp_dia,
                     "heart_rate": e.heart_rate,
                     "temp": e.temp,
                     "spo2": e.spo2,

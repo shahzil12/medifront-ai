@@ -248,7 +248,9 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
         reason: resolveReason.trim(),
         new_slot_start:
           resolveAction === 'move' && resolveNewSlot
-            ? new Date(resolveNewSlot).toISOString()
+            ? resolveNewSlot.length === 16
+              ? `${resolveNewSlot}:00`
+              : resolveNewSlot
             : undefined,
       })
       setBannerSuccess(
@@ -669,25 +671,38 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                   <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Recorded Diagnoses
                   </div>
-                  {patientEhr.diagnoses && patientEhr.diagnoses.length > 0 ? (
-                    <div className="space-y-2">
-                      {patientEhr.diagnoses.slice(0, 4).map((d, i) => (
-                        <div
-                          key={d.id ?? i}
-                          className="rounded-xl border border-[#E2E8F0] p-3 text-xs"
-                        >
-                          <span className="font-mono font-bold text-[#1B3B35]">
-                            {d.icd_code}
-                          </span>{' '}
-                          — {d.diagnosis_description}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400">
-                      No prior diagnoses loaded.
-                    </p>
-                  )}
+                  {(() => {
+                    const diagnoses =
+                      patientEhr.diagnoses && patientEhr.diagnoses.length > 0
+                        ? patientEhr.diagnoses
+                        : (patientEhr.entries ?? [])
+                            .filter((e) => e.icd_code || e.diagnosis_description)
+                            .map((e, i) => ({
+                              id: e.id ?? i,
+                              icd_code: e.icd_code ?? '—',
+                              diagnosis_description:
+                                e.diagnosis_description ?? '—',
+                            }))
+                    return diagnoses.length > 0 ? (
+                      <div className="space-y-2">
+                        {diagnoses.slice(0, 4).map((d, i) => (
+                          <div
+                            key={d.id ?? i}
+                            className="rounded-xl border border-[#E2E8F0] p-3 text-xs"
+                          >
+                            <span className="font-mono font-bold text-[#1B3B35]">
+                              {d.icd_code}
+                            </span>{' '}
+                            — {d.diagnosis_description}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400">
+                        No prior diagnoses loaded.
+                      </p>
+                    )
+                  })()}
                 </div>
 
                 {/* Recent Prescriptions */}
@@ -695,26 +710,40 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                   <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Recorded Prescriptions
                   </div>
-                  {patientEhr.prescriptions &&
-                  patientEhr.prescriptions.length > 0 ? (
-                    <div className="space-y-2">
-                      {patientEhr.prescriptions.slice(0, 4).map((p, i) => (
-                        <div
-                          key={p.id ?? i}
-                          className="rounded-xl border border-[#E2E8F0] p-3 text-xs"
-                        >
-                          <span className="font-bold text-slate-900">
-                            {p.medication}
-                          </span>{' '}
-                          ({p.dosage}) · {p.frequency} · {p.duration}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400">
-                      No prior prescriptions loaded.
-                    </p>
-                  )}
+                  {(() => {
+                    const prescriptions =
+                      patientEhr.prescriptions &&
+                      patientEhr.prescriptions.length > 0
+                        ? patientEhr.prescriptions
+                        : (patientEhr.entries ?? [])
+                            .filter((e) => e.medication)
+                            .map((e, i) => ({
+                              id: e.id ?? i,
+                              medication: e.medication ?? '—',
+                              dosage: e.dosage ?? '—',
+                              frequency: e.frequency ?? '—',
+                              duration: e.duration ?? '—',
+                            }))
+                    return prescriptions.length > 0 ? (
+                      <div className="space-y-2">
+                        {prescriptions.slice(0, 4).map((p, i) => (
+                          <div
+                            key={p.id ?? i}
+                            className="rounded-xl border border-[#E2E8F0] p-3 text-xs"
+                          >
+                            <span className="font-bold text-slate-900">
+                              {p.medication}
+                            </span>{' '}
+                            ({p.dosage}) · {p.frequency} · {p.duration}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400">
+                        No prior prescriptions loaded.
+                      </p>
+                    )
+                  })()}
                 </div>
               </div>
             ) : (

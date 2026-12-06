@@ -138,44 +138,28 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
   }, [])
 
   const loadEhr = useCallback(async () => {
+    if (!user.patient_id) {
+      setEhr(null)
+      setEhrNotice('No patient profile linked to this account yet.')
+      return
+    }
     setEhrLoading(true)
     setEhrNotice(null)
-    const primaryId = user.patient_id ?? user.id
     try {
-      const record = await clinicalApi.getEhr(primaryId)
+      const record = await clinicalApi.getEhr(user.patient_id)
       setEhr(record)
     } catch (err) {
-      if (
-        axios.isAxiosError(err) &&
-        (err.response?.status === 404 || err.response?.status === 403) &&
-        primaryId !== 1
-      ) {
-        try {
-          const fallbackRecord = await clinicalApi.getEhr(1)
-          setEhr(fallbackRecord)
-          return
-        } catch (fallbackErr) {
-          setEhr(null)
-          setEhrNotice(
-            extractErrorMessage(
-              fallbackErr,
-              'No verified EHR records are currently on file for your profile.'
-            )
-          )
-        }
-      } else {
-        setEhr(null)
-        setEhrNotice(
-          extractErrorMessage(
-            err,
-            'No verified EHR records are currently on file for your profile.'
-          )
+      setEhr(null)
+      setEhrNotice(
+        extractErrorMessage(
+          err,
+          'No verified EHR records are currently on file for your profile.'
         )
-      }
+      )
     } finally {
       setEhrLoading(false)
     }
-  }, [user.id, user.patient_id])
+  }, [user.patient_id])
 
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true)

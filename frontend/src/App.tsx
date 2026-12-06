@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { clearAuthSession, getStoredUser, TOKEN_STORAGE_KEY } from './api/client'
+import {
+  authApi,
+  clearAuthSession,
+  getStoredUser,
+  TOKEN_STORAGE_KEY,
+  USER_STORAGE_KEY,
+} from './api/client'
 import { AdminDashboard } from './pages/AdminDashboard'
 import { DoctorCommandCenter } from './pages/DoctorCommandCenter'
 import { LoginPage } from './pages/LoginPage'
@@ -19,6 +25,19 @@ export const App: React.FC = () => {
   }
 
   useEffect(() => {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY)
+    if (token) {
+      authApi
+        .getMe()
+        .then((freshUser) => {
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(freshUser))
+          setUser(freshUser)
+        })
+        .catch(() => {
+          // 401 is handled by the axios interceptor event
+        })
+    }
+
     const onUnauthorized = () => {
       clearAuthSession()
       setUser(null)

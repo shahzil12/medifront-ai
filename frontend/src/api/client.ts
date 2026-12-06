@@ -121,6 +121,10 @@ export const authApi = {
     )
     return data
   },
+  async getMe(): Promise<User> {
+    const { data } = await apiClient.get<User>('/auth/me')
+    return data
+  },
 }
 
 // ── Scheduling ──────────────────────────────────────────────────────────────
@@ -234,8 +238,10 @@ export const ragApi = {
 // ── Admin Governance ────────────────────────────────────────────────────────
 export const adminApi = {
   async getOverview(): Promise<AdminOverview> {
-    const { data } = await apiClient.get<AdminOverview>('/admin/overview')
-    return data
+    const { data } = await apiClient.get<
+      AdminOverview | { metrics: AdminOverview }
+    >('/admin/overview')
+    return 'metrics' in data ? data.metrics : data
   },
   async getDoctors(): Promise<AdminDoctorItem[]> {
     const { data } = await apiClient.get<
@@ -254,11 +260,10 @@ export const adminApi = {
     return data
   },
   async updateSettings(settings: ClinicSettings): Promise<ClinicSettings> {
-    const { data } = await apiClient.put<ClinicSettings>(
-      '/admin/settings',
-      settings
-    )
-    return data
+    const { data } = await apiClient.put<
+      ClinicSettings | { settings: ClinicSettings }
+    >('/admin/settings', settings)
+    return 'settings' in data ? data.settings : data
   },
   async getEscalations(): Promise<EscalationItem[]> {
     const { data } = await apiClient.get<
