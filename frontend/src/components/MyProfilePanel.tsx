@@ -129,31 +129,6 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
     }
   }
 
-  const handleSelectPresetAvatar = async (presetUrl: string) => {
-    setUploadingAvatar(true)
-    setProfileFeedback(null)
-    try {
-      const updated = await authApi.updateProfile({ avatar_url: presetUrl })
-      setProfileUser(updated)
-      const token = localStorage.getItem(TOKEN_STORAGE_KEY)
-      if (token) {
-        saveAuthSession(token, updated)
-      }
-      onProfileUpdated?.(updated)
-      setProfileFeedback({
-        type: 'success',
-        message: 'Profile picture updated.',
-      })
-    } catch (err) {
-      setProfileFeedback({
-        type: 'error',
-        message: extractErrorMessage(err, 'Failed to update profile picture.'),
-      })
-    } finally {
-      setUploadingAvatar(false)
-    }
-  }
-
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingProfile(true)
@@ -242,7 +217,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Personal Details Form */}
       <div className="clinical-card p-6 lg:col-span-7 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
           <div className="flex items-center gap-3">
             {profileUser.role === 'doctor' ? (
               <img
@@ -252,18 +227,16 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                   fullName: form.full_name || profileUser.full_name,
                 })}
                 alt={profileUser.full_name}
-                className="h-14 w-14 shrink-0 rounded-xl border border-[#CBD8D1] object-cover object-top"
+                className="h-12 w-12 shrink-0 rounded-full border border-line object-cover object-top"
               />
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#CBD8D1] bg-[#F2F6F4] text-[#0F3D2E]">
-                <UserIcon className="h-5 w-5" />
-              </div>
+              <UserIcon className="h-5 w-5 shrink-0 text-muted-icon" strokeWidth={1.5} />
             )}
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
                 Personal Details
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted">
                 Keep your contact and clinical account details up to date
               </p>
             </div>
@@ -271,12 +244,12 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
           {profileUser.role === 'patient' && (mrn || profileUser.mrn) && (
             <StatusBadge
               label={`MRN: ${mrn || profileUser.mrn}`}
-              variant="emerald"
+              variant="blue"
             />
           )}
           {profileUser.role !== 'patient' && (
             <StatusBadge
-              label={profileUser.role.toUpperCase()}
+              label={profileUser.role.charAt(0).toUpperCase() + profileUser.role.slice(1)}
               variant="slate"
             />
           )}
@@ -284,16 +257,16 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
         {profileFeedback && (
           <div
-            className={`animate-notice-in flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+            className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
               profileFeedback.type === 'success'
-                ? 'border-[#CBD8D1] bg-[#F2F6F4] text-[#0F3D2E]'
-                : 'border-[#EBD2D5] bg-[#FDF4F4] text-[#8B2635]'
+                ? 'border-status-success-border bg-status-success-bg text-status-success'
+                : 'border-status-danger-border bg-status-danger-bg text-status-danger'
             }`}
           >
             {profileFeedback.type === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
             ) : (
-              <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
             )}
             <span>{profileFeedback.message}</span>
           </div>
@@ -301,14 +274,14 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
         <form onSubmit={handleSaveProfile} className="space-y-4">
           {profileUser.role === 'doctor' && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F7F8F7] p-4 space-y-3">
+            <div className="rounded-[10px] border border-line bg-tint p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                  <Camera className="h-4 w-4 text-[#0F3D2E]" />
+                <div className="flex items-center gap-2 text-xs font-medium text-ink">
+                  <Camera className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
                   <span>Doctor Profile Photo (Shown on Landing Page &amp; Portals)</span>
                 </div>
                 <label className="btn-secondary !px-3 !py-1.5 text-xs cursor-pointer">
-                  <Upload className="h-3.5 w-3.5" />
+                  <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
                   <span>{uploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
                   <input
                     type="file"
@@ -319,50 +292,13 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                   />
                 </label>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-[11px] font-medium text-slate-500">
-                  Or choose clinic portrait:
-                </span>
-                {[
-                  { url: '/images/doctor-2.jpg', label: 'Male Doctor' },
-                  { url: '/images/doctor-1.jpg', label: 'Female Doctor 1' },
-                  { url: '/images/doctor-3.jpg', label: 'Female Doctor 2' },
-                ].map((preset) => {
-                  const activePhoto = getDoctorPhoto(profileUser.doctor_id, {
-                    avatarUrl: profileUser.avatar_url,
-                    gender: form.gender || profileUser.gender,
-                    fullName: form.full_name || profileUser.full_name,
-                  })
-                  const isSelected = activePhoto === preset.url
-                  return (
-                    <button
-                      key={preset.url}
-                      type="button"
-                      disabled={uploadingAvatar}
-                      onClick={() => handleSelectPresetAvatar(preset.url)}
-                      className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                        isSelected
-                          ? 'border-[#0F3D2E] bg-[#F2F6F4] text-[#0F3D2E]'
-                          : 'border-[#E2E8F0] bg-white text-slate-600 hover:border-slate-300'
-                      }`}
-                    >
-                      <img
-                        src={preset.url}
-                        alt={preset.label}
-                        className="h-6 w-6 rounded object-cover object-top"
-                      />
-                      <span>{preset.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                Full Name <span className="font-bold text-rose-600">*</span>
+              <label className="clinical-label">
+                Full Name <span className="text-status-danger">*</span>
               </label>
               <input
                 type="text"
@@ -374,21 +310,21 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+              <label className="clinical-label">
                 Email Address
               </label>
               <input
                 type="email"
                 disabled
                 value={profileUser.email}
-                className="clinical-input cursor-not-allowed bg-slate-50 text-slate-500"
+                className="clinical-input cursor-not-allowed bg-tint-soft text-muted"
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+              <label className="clinical-label">
                 Phone Number
               </label>
               <input
@@ -401,7 +337,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+              <label className="clinical-label">
                 Gender
               </label>
               <select
@@ -421,7 +357,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
             <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  <label className="clinical-label">
                     Blood Group
                   </label>
                   <select
@@ -443,7 +379,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  <label className="clinical-label">
                     Known Allergies
                   </label>
                   <input
@@ -463,8 +399,8 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
           {profileUser.role === 'doctor' && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                  Specialty <span className="font-bold text-rose-600">*</span>
+                <label className="clinical-label">
+                  Specialty <span className="text-status-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -479,8 +415,8 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                  PMC License <span className="font-bold text-rose-600">*</span>
+                <label className="clinical-label">
+                  PMC License <span className="text-status-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -502,7 +438,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               disabled={savingProfile}
               className="btn-primary"
             >
-              <Save className="h-4 w-4" />
+              <Save className="h-4 w-4" strokeWidth={1.5} />
               {savingProfile ? 'Saving Changes...' : 'Save Personal Details'}
             </button>
           </div>
@@ -511,15 +447,13 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
       {/* Change Password Card */}
       <div className="clinical-card p-6 lg:col-span-5 space-y-5">
-        <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F7F8F7] text-slate-700">
-            <Lock className="h-5 w-5" />
-          </div>
+        <div className="flex items-center gap-3 border-b border-line pb-4">
+          <Lock className="h-5 w-5 shrink-0 text-muted-icon" strokeWidth={1.5} />
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
               Change Password
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               Update your account security password
             </p>
           </div>
@@ -527,16 +461,16 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
         {pwFeedback && (
           <div
-            className={`animate-notice-in flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+            className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
               pwFeedback.type === 'success'
-                ? 'border-[#CBD8D1] bg-[#F2F6F4] text-[#0F3D2E]'
-                : 'border-[#EBD2D5] bg-[#FDF4F4] text-[#8B2635]'
+                ? 'border-status-success-border bg-status-success-bg text-status-success'
+                : 'border-status-danger-border bg-status-danger-bg text-status-danger'
             }`}
           >
             {pwFeedback.type === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
             ) : (
-              <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
             )}
             <span>{pwFeedback.message}</span>
           </div>
@@ -544,8 +478,8 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
         <form onSubmit={handleChangePassword} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-              Current Password <span className="font-bold text-rose-600">*</span>
+            <label className="clinical-label">
+              Current Password <span className="text-status-danger">*</span>
             </label>
             <div className="relative">
               <input
@@ -559,13 +493,13 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCurrentPw((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-icon hover:text-ink"
                 aria-label={showCurrentPw ? 'Hide password' : 'Show password'}
               >
                 {showCurrentPw ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" strokeWidth={1.5} />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4" strokeWidth={1.5} />
                 )}
               </button>
             </div>
@@ -575,8 +509,8 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
             onMouseEnter={() => setPwHovered(true)}
             onMouseLeave={() => setPwHovered(false)}
           >
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-              New Password <span className="font-bold text-rose-600">*</span>
+            <label className="clinical-label">
+              New Password <span className="text-status-danger">*</span>
             </label>
             <div className="relative">
               <input
@@ -593,20 +527,20 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewPw((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-icon hover:text-ink"
                 aria-label={showNewPw ? 'Hide password' : 'Show password'}
               >
                 {showNewPw ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" strokeWidth={1.5} />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4" strokeWidth={1.5} />
                 )}
               </button>
             </div>
 
             {showRules && (
-              <div className="animate-notice-in mt-2 rounded-lg border border-[#E2E8F0] bg-[#F7F8F7] p-3">
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="animate-notice-in mt-2 rounded-[6px] border border-line bg-tint p-3">
+                <p className="mb-1.5 text-xs font-medium text-ink">
                   Password Requirements
                 </p>
                 <ul className="space-y-1 text-xs">
@@ -614,13 +548,13 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                     <li
                       key={rule.id}
                       className={`flex items-center gap-1.5 ${
-                        rule.met ? 'font-medium text-[#0F3D2E]' : 'text-slate-600'
+                        rule.met ? 'font-medium text-status-success' : 'text-muted'
                       }`}
                     >
                       {rule.met ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0F3D2E]" />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-status-success" strokeWidth={1.5} />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-status-danger" strokeWidth={1.5} />
                       )}
                       <span>{rule.label}</span>
                     </li>
@@ -631,8 +565,8 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-              Confirm New Password <span className="font-bold text-rose-600">*</span>
+            <label className="clinical-label">
+              Confirm New Password <span className="text-status-danger">*</span>
             </label>
             <div className="relative">
               <input
@@ -647,13 +581,13 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowConfirmPw((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-icon hover:text-ink"
                 aria-label={showConfirmPw ? 'Hide password' : 'Show password'}
               >
                 {showConfirmPw ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" strokeWidth={1.5} />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4" strokeWidth={1.5} />
                 )}
               </button>
             </div>
@@ -661,8 +595,8 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               <p
                 className={`mt-1.5 text-xs font-medium ${
                   confirmNewPassword === newPassword
-                    ? 'text-[#0F3D2E]'
-                    : 'text-[#8B2635]'
+                    ? 'text-status-success'
+                    : 'text-status-danger'
                 }`}
               >
                 {confirmNewPassword === newPassword
@@ -678,7 +612,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               disabled={savingPw}
               className="btn-secondary w-full"
             >
-              <Lock className="h-4 w-4" />
+              <Lock className="h-4 w-4" strokeWidth={1.5} />
               {savingPw ? 'Updating Password...' : 'Update Password'}
             </button>
           </div>

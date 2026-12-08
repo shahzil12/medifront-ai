@@ -60,6 +60,7 @@ class Patient(Base):
     user = relationship("User", back_populates="patient_profile")
     appointments = relationship("Appointment", back_populates="patient")
     ehr_entries = relationship("EHREntry", back_populates="patient")
+    vitals_records = relationship("PatientVital", back_populates="patient", order_by="PatientVital.recorded_at.desc()")
 
 
 class WorkingHour(Base):
@@ -85,7 +86,8 @@ class Appointment(Base):
     slot_end = Column(DateTime, nullable=False)
     channel = Column(String(20), default="Web")
     reason = Column(String(255), default="General Consultation")
-    status = Column(String(30), default="Confirmed")
+    status = Column(String(30), default="Pending")  # Pending | Confirmed | Cancelled
+    consultation_completed = Column(Boolean, default=False)
     notice_message = Column(Text, nullable=True)  # FR-SCH-11: In-portal notice if moved/cancelled by doctor
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -119,6 +121,29 @@ class EHREntry(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     patient = relationship("Patient", back_populates="ehr_entries")
+
+
+class PatientVital(Base):
+    """Vitals recorded by Medical Staff (read-only to physicians and patients)."""
+    __tablename__ = "patient_vitals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    appointment_id = Column(Integer, ForeignKey("appointments.id", ondelete="SET NULL"), nullable=True)
+    recorded_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    recorded_by_name = Column(String(120), nullable=True)
+
+    bp_sys = Column(Integer, nullable=False)
+    bp_dia = Column(Integer, nullable=False)
+    heart_rate = Column(Integer, nullable=False)
+    temp = Column(Float, nullable=False)
+    spo2 = Column(Integer, nullable=False)
+    weight = Column(Float, nullable=True)
+    height = Column(Float, nullable=True)
+    notes = Column(Text, nullable=True)
+    recorded_at = Column(DateTime, default=datetime.utcnow)
+
+    patient = relationship("Patient", back_populates="vitals_records")
 
 
 class KnowledgeDoc(Base):

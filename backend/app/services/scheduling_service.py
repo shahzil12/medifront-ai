@@ -137,7 +137,7 @@ def book_appointment_atomic(
         slot_end=slot_start + timedelta(minutes=slot_minutes),
         channel=channel,
         reason=reason,
-        status="Confirmed",
+        status="Pending",
     )
     db.add(appt)
     db.commit()

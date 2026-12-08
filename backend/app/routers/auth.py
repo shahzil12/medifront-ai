@@ -52,7 +52,6 @@ class ProfileUpdateRequest(BaseModel):
     full_name: str | None = None
     phone: str | None = None
     gender: str | None = None
-    avatar_url: str | None = None
     blood_group: str | None = None
     allergies: str | None = None
     specialty: str | None = None
@@ -170,8 +169,6 @@ def update_profile(
         current_user.phone = payload.phone.strip() or None
     if payload.gender is not None:
         current_user.gender = payload.gender.strip() or None
-    if payload.avatar_url is not None:
-        current_user.avatar_url = payload.avatar_url.strip() or None
 
     if current_user.patient_profile:
         if payload.blood_group is not None:

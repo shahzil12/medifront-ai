@@ -10,6 +10,7 @@ import { AdminDashboard } from './pages/AdminDashboard'
 import { DoctorCommandCenter } from './pages/DoctorCommandCenter'
 import { LoginPage } from './pages/LoginPage'
 import { PatientPortal } from './pages/PatientPortal'
+import { StaffPortal } from './pages/StaffPortal'
 import type { User } from './types'
 
 export const App: React.FC = () => {
@@ -58,6 +59,10 @@ export const App: React.FC = () => {
 
   if (user.role === 'doctor') {
     return <DoctorCommandCenter user={user} onLogout={handleLogout} />
+  }
+
+  if (user.role === 'staff') {
+    return <StaffPortal user={user} onLogout={handleLogout} />
   }
 
   if (user.role === 'admin') {

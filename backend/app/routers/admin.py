@@ -32,6 +32,14 @@ class CreateDoctorRequest(BaseModel):
     gender: str | None = None
     is_verified: bool = True
 
+
+class CreateStaffRequest(BaseModel):
+    full_name: str
+    email: EmailStr
+    password: str
+    phone: str | None = None
+    gender: str | None = None
+
 @router.get("/overview")
 def admin_overview(current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -128,6 +136,71 @@ def admin_create_doctor(
         "specialty": doctor.specialty,
         "pmc_license": doctor.pmc_license,
         "is_verified": doctor.is_verified,
+        "is_active": user.is_active,
+    }
+
+
+@router.get("/staff")
+def admin_staff_directory(current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    staff_users = db.query(User).filter(User.role == "staff").order_by(User.id.asc()).all()
+    return [
+        {
+            "user_id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "phone": u.phone,
+            "gender": u.gender,
+            "avatar_url": u.avatar_url,
+            "is_active": u.is_active,
+        }
+        for u in staff_users
+    ]
+
+
+@router.post("/staff", status_code=status.HTTP_201_CREATED)
+def admin_create_staff(
+    payload: CreateStaffRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    if not payload.full_name.strip():
+        raise HTTPException(status_code=400, detail="Full name is required.")
+
+    validate_strong_password(payload.password)
+
+    existing_user = db.query(User).filter(User.email == payload.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="A user with this email already exists.")
+
+    user = User(
+        full_name=payload.full_name.strip(),
+        email=payload.email,
+        phone=payload.phone.strip() if payload.phone else None,
+        gender=payload.gender.strip() if payload.gender else None,
+        hashed_password=pwd_context.hash(payload.password),
+        role="staff",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    enqueue_audit(
+        background_tasks,
+        current_user.email,
+        "admin",
+        "STAFF_ACCOUNT_CREATED",
+        f"Staff:{user.email}",
+        f"Added medical staff user {user.full_name}",
+    )
+    return {
+        "user_id": user.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "phone": user.phone,
+        "gender": user.gender,
+        "avatar_url": user.avatar_url,
         "is_active": user.is_active,
     }
 

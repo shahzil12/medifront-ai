@@ -1,4 +1,4 @@
-export type UserRole = 'patient' | 'doctor' | 'admin'
+export type UserRole = 'patient' | 'doctor' | 'staff' | 'admin'
 
 export interface User {
   id: number
@@ -32,6 +32,24 @@ export interface UpdateProfilePayload {
 export interface ChangePasswordPayload {
   current_password: string
   new_password: string
+}
+
+export interface CreateStaffPayload {
+  full_name: string
+  email: string
+  password: string
+  phone?: string
+  gender?: string
+}
+
+export interface AdminStaffItem {
+  user_id: number
+  full_name: string
+  email: string
+  phone?: string | null
+  gender?: string | null
+  avatar_url?: string | null
+  is_active: boolean
 }
 
 export interface CreateDoctorPayload {
@@ -137,6 +155,7 @@ export interface Appointment {
   slot_end?: string
   reason?: string
   status: string
+  consultation_completed?: boolean
   channel?: string
   notice_message?: string | null
   is_late_standby?: boolean
@@ -144,15 +163,68 @@ export interface Appointment {
 }
 
 export interface VitalsRecord {
-  id?: number
+  id?: number | string
   recorded_at?: string
   created_at?: string
+  bp?: string | null
   bp_sys?: number | string
   bp_dia?: number | string
   heart_rate?: number | string
   temp?: number | string
   spo2?: number | string
+  weight?: number | string | null
+  height?: number | string | null
+  notes?: string | null
+  recorded_by_name?: string | null
   doctor_name?: string
+}
+
+export interface CreateVitalsPayload {
+  patient_id: number
+  appointment_id?: number
+  bp_sys: number
+  bp_dia: number
+  heart_rate: number
+  temp: number
+  spo2: number
+  weight?: number
+  height?: number
+  notes?: string
+}
+
+export interface StaffAppointmentItem {
+  id: number
+  appointment_id: number
+  patient_id: number
+  patient_name: string
+  mrn?: string
+  doctor_id: number
+  doctor_name: string
+  specialty?: string | null
+  slot_start: string
+  slot_end?: string
+  reason?: string
+  channel?: string
+  status: string
+  consultation_completed?: boolean
+  latest_vitals?: VitalsRecord | null
+}
+
+export interface StaffPatientItem {
+  patient_id: number
+  mrn: string
+  full_name: string
+  phone?: string | null
+  gender?: string | null
+  blood_group?: string | null
+  allergies?: string | null
+  latest_vitals?: VitalsRecord | null
+  vitals_history?: VitalsRecord[]
+}
+
+export interface StaffOverviewResponse {
+  appointments: StaffAppointmentItem[]
+  patients: StaffPatientItem[]
 }
 
 export interface DiagnosisRecord {
@@ -213,11 +285,11 @@ export interface EHRRecord {
 export interface CreateEHRPayload {
   patient_id: number
   appointment_id?: number
-  bp_sys: number
-  bp_dia: number
-  heart_rate: number
-  temp: number
-  spo2: number
+  bp_sys?: number
+  bp_dia?: number
+  heart_rate?: number
+  temp?: number
+  spo2?: number
   icd_code: string
   diagnosis_description: string
   medication: string
@@ -344,6 +416,8 @@ export interface QueueAppointment {
   slot_end?: string
   reason?: string
   status: string
+  consultation_completed?: boolean
+  latest_vitals?: VitalsRecord | null
   notice_message?: string | null
   is_late_standby?: boolean
   channel?: string
@@ -358,9 +432,12 @@ export interface DoctorEditAppointmentPayload {
 
 export interface DoctorTodayDashboard {
   total_today: number
-  checked_in: number
-  in_consultation: number
+  pending?: number
+  confirmed?: number
   completed: number
+  left?: number
+  checked_in?: number
+  in_consultation?: number
   estimated_delay_minutes: number
   queue?: QueueAppointment[]
   appointments?: QueueAppointment[]

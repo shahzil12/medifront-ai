@@ -169,8 +169,9 @@ def my_appointments(current_user: User = Depends(get_current_user), db: Session 
             "reason": a.reason,
             "channel": a.channel,
             "status": a.status,
+            "consultation_completed": bool(a.consultation_completed),
             "notice_message": a.notice_message,
-            "is_late_standby": a.status == "Confirmed" and now > (a.slot_start + timedelta(minutes=settings.late_grace_minutes)),
+            "is_late_standby": a.status == "Confirmed" and not a.consultation_completed and now > (a.slot_start + timedelta(minutes=settings.late_grace_minutes)),
         }
         for a in appts
     ]
@@ -259,8 +260,9 @@ def doctor_upcoming_appointments(
             "reason": a.reason,
             "channel": a.channel,
             "status": a.status,
+            "consultation_completed": bool(a.consultation_completed),
             "notice_message": a.notice_message,
-            "is_late_standby": a.status == "Confirmed" and now > (a.slot_start + timedelta(minutes=settings.late_grace_minutes)),
+            "is_late_standby": a.status == "Confirmed" and not a.consultation_completed and now > (a.slot_start + timedelta(minutes=settings.late_grace_minutes)),
         }
         for a in appts
     ]
@@ -285,7 +287,7 @@ def doctor_edit_appointment(
     if appt.doctor_id != doctor.id:
         raise HTTPException(status_code=403, detail="You can only edit appointments assigned to you.")
 
-    allowed_statuses = {"Confirmed", "Checked-In", "In Consultation", "Completed", "Cancelled", "No-Show"}
+    allowed_statuses = {"Pending", "Confirmed", "Cancelled"}
     changes: list[str] = []
 
     if payload.slot_start is not None:
@@ -348,6 +350,7 @@ def doctor_edit_appointment(
         "slot_end": appt.slot_end.isoformat(),
         "reason": appt.reason,
         "status": appt.status,
+        "consultation_completed": bool(appt.consultation_completed),
         "notice_message": appt.notice_message,
     }
 

@@ -33,6 +33,7 @@ import {
 import { AppShell, type NavItem } from '../components/AppShell'
 import { MyProfilePanel } from '../components/MyProfilePanel'
 import { PortalHeroBanner } from '../components/PortalHeroBanner'
+import { CountUpNumber } from '../components/Reveal'
 import { StatusBadge } from '../components/StatusBadge'
 import type {
   Appointment,
@@ -269,7 +270,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
       setBookingFeedback({
         type: 'success',
         message:
-          'Appointment booked successfully! Check My Appointments for confirmation details.',
+          'Appointment requested! Status is Pending until confirmed by your physician.',
       })
       setBookingReason('')
       setSelectedSlot('')
@@ -540,116 +541,112 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
       pageTitle={pageMeta[activeTab]?.title ?? 'Patient Portal'}
       pageSubtitle={pageMeta[activeTab]?.subtitle}
     >
-      <PortalHeroBanner
-        imageSrc="/images/hero-consultation.jpg"
-        imageAlt="MediFront Outpatient Consultation"
-        badge={
-          ehr?.mrn || user.mrn
-            ? `Patient Portal · ${ehr?.mrn || user.mrn}`
-            : 'Patient Portal'
-        }
-        title={`Welcome back, ${profileUser.full_name}`}
-        subtitle="Schedule verified outpatient visits, review your signed EHR vitals, and ask grounded post-care recovery questions."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {activeTab !== 'book' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('book')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-[#1B3B35] shadow-sm transition hover:bg-emerald-50"
-              >
-                <CalendarPlus className="h-3.5 w-3.5" />
-                Book Visit
-              </button>
-            )}
-            {activeTab !== 'ai' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('ai')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
-              >
-                <MessageSquareHeart className="h-3.5 w-3.5" />
-                Post-Care AI
-              </button>
-            )}
-          </div>
-        }
-      />
-
-      {/* Top KPI Row */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Upcoming Visits</span>
-            <Calendar className="h-4 w-4 text-[#1B3B35]" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
-            {upcomingCount}
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
-            {appointments.length} total recorded appointments
-          </div>
-        </div>
-
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Medical Record (MRN)</span>
-            <FileHeart className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="mt-2 font-mono text-xl font-bold text-slate-900">
-            {ehr?.mrn || user.mrn || 'Pending Sync'}
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
-            <span>
-              Blood Group: {ehr?.blood_group || profileUser.blood_group || 'Not specified'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className="font-semibold text-[#1B3B35] hover:underline"
-            >
-              Edit Profile
-            </button>
-          </div>
-        </div>
-
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Clinic Notices</span>
-            <AlertTriangle className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
-            {noticesCount}
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
-            Reschedule or physician alerts
-          </div>
-        </div>
-
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Verified Physicians</span>
-            <Stethoscope className="h-4 w-4 text-[#0F3D2E]" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
-            {doctors.length}
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
-            Available for web scheduling
-          </div>
-        </div>
-      </div>
-
-      {/* TAB 1: MY APPOINTMENTS */}
+      {/* TAB 1: MY APPOINTMENTS (Welcome banner & overview cards belong only here) */}
       {activeTab === 'appointments' && (
         <div className="space-y-6">
+          <PortalHeroBanner
+            imageSrc="/images/hero-stethoscope.jpg"
+            imageAlt="MediFront Clinical Stethoscope"
+            badge={
+              ehr?.mrn || user.mrn
+                ? `Patient Portal · ${ehr?.mrn || user.mrn}`
+                : 'Patient Portal'
+            }
+            title={`Welcome back, ${profileUser.full_name}`}
+            subtitle="Schedule verified outpatient visits, review your signed EHR vitals, and ask grounded post-care recovery questions."
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('book')}
+                  className="btn-primary border border-white/35 !px-4 !py-2 text-xs"
+                >
+                  <CalendarPlus className="h-4 w-4" strokeWidth={1.5} />
+                  Book Visit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('ai')}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-brand bg-surface px-4 py-2 text-xs font-semibold text-brand transition-colors duration-150 hover:bg-tint active:scale-[0.98]"
+                >
+                  <MessageSquareHeart className="h-4 w-4" strokeWidth={1.5} />
+                  Post-Care AI
+                </button>
+              </div>
+            }
+          />
+
+          {/* Top KPI Row */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Upcoming Visits</span>
+                <Calendar className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-ink">
+                <CountUpNumber value={upcomingCount} />
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {appointments.length} total recorded appointments
+              </div>
+            </div>
+
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Medical Record (MRN)</span>
+                <FileHeart className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 font-mono text-xl font-semibold text-ink">
+                {ehr?.mrn || user.mrn || 'Pending Sync'}
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
+                <span>
+                  Blood Group: {ehr?.blood_group || profileUser.blood_group || 'Not specified'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  className="font-medium text-brand hover:underline decoration-accent underline-offset-4"
+                >
+                  Edit Profile
+                </button>
+              </div>
+            </div>
+
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Clinic Notices</span>
+                <AlertTriangle className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-ink">
+                <CountUpNumber value={noticesCount} />
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                Reschedule or physician alerts
+              </div>
+            </div>
+
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Verified Physicians</span>
+                <Stethoscope className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-ink">
+                <CountUpNumber value={doctors.length} />
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                Available for web scheduling
+              </div>
+            </div>
+          </div>
+
           <div className="clinical-card p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
                   My Appointments
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted">
                   Real-time status tracking and schedule change notifications
                 </p>
               </div>
@@ -658,35 +655,35 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 onClick={() => setActiveTab('book')}
                 className="btn-primary text-xs"
               >
-                <CalendarPlus className="h-4 w-4" />
+                <CalendarPlus className="h-4 w-4" strokeWidth={1.5} />
                 Book New Visit
               </button>
             </div>
 
             {appointmentsFeedback && (
               <div
-                className={`mb-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
+                className={`animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
                   appointmentsFeedback.type === 'success'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                    ? 'border-status-success-border bg-status-success-bg text-status-success'
+                    : 'border-status-danger-border bg-status-danger-bg text-status-danger'
                 }`}
               >
                 {appointmentsFeedback.type === 'success' ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                 ) : (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                 )}
                 <span>{appointmentsFeedback.message}</span>
               </div>
             )}
 
             {appointments.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F4F7F6]/60 p-10 text-center">
-                <Calendar className="mx-auto h-8 w-8 text-slate-400" />
-                <p className="mt-3 text-sm font-semibold text-slate-700">
+              <div className="rounded-[10px] border border-dashed border-line bg-tint-soft p-10 text-center">
+                <Calendar className="mx-auto h-7 w-7 text-muted-icon" strokeWidth={1.5} />
+                <p className="mt-3 text-sm font-medium text-ink">
                   No appointments scheduled yet
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted">
                   Choose a verified physician and reserve a convenient time
                   slot.
                 </p>
@@ -703,24 +700,19 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 {appointments.map((appt) => {
                   const id = appt.appointment_id ?? appt.id ?? 0
                   const statusLower = appt.status.toLowerCase()
-                  const canCancel = ![
-                    'cancelled',
-                    'completed',
-                    'no-show',
-                    'no show',
-                    'in consultation',
-                  ].includes(statusLower)
+                  const canCancel =
+                    statusLower !== 'cancelled' && !appt.consultation_completed
 
                   return (
                     <div
                       key={id}
-                      className="rounded-2xl border border-[#E2E8F0] bg-white p-4 transition hover:border-slate-300"
+                      className="rounded-[10px] border border-line bg-surface p-4 transition-colors duration-150 hover:border-accent"
                     >
                       {appt.notice_message && (
-                        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <div className="mb-3 flex items-start gap-2.5 rounded-[6px] border border-line bg-tint px-3.5 py-2.5 text-xs text-ink">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={1.5} />
                           <div>
-                            <span className="font-semibold">
+                            <span className="font-semibold text-brand">
                               Schedule Notice:{' '}
                             </span>
                             {appt.notice_message}
@@ -737,11 +729,11 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               fullName: appt.doctor_name,
                             })}
                             alt={appt.doctor_name || `Doctor #${appt.doctor_id ?? ''}`}
-                            className="h-12 w-12 shrink-0 rounded-xl border border-[#E2E8F0] object-cover object-top"
+                            className="h-12 w-12 shrink-0 rounded-full border border-line object-cover object-top"
                           />
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-bold text-slate-900">
+                              <span className="text-sm font-semibold text-ink">
                                 {appt.doctor_name || `Doctor #${appt.doctor_id}`}
                               </span>
                               <StatusBadge label={appt.status} />
@@ -752,9 +744,9 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                                 />
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="h-3.5 w-3.5" />
+                                <Clock className="h-3.5 w-3.5 text-muted-icon" strokeWidth={1.5} />
                                 {formatDateTime(appt.slot_start)}
                               </span>
                               {appt.doctor_specialty && (
@@ -765,8 +757,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               )}
                             </div>
                             {appt.reason && (
-                              <p className="mt-1.5 text-xs text-slate-600">
-                                <span className="font-medium text-slate-700">
+                              <p className="mt-1.5 text-xs text-muted">
+                                <span className="font-medium text-ink">
                                   Reason:{' '}
                                 </span>
                                 {appt.reason}
@@ -781,9 +773,9 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               type="button"
                               disabled={cancellingId === id}
                               onClick={() => handleCancelAppointment(id)}
-                              className="btn-secondary !px-3 !py-1.5 text-xs hover:border-[#EBD2D5] hover:text-[#8B2635]"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-brand bg-surface px-3 py-1.5 text-xs font-medium text-brand transition-colors duration-150 hover:border-status-danger hover:bg-status-danger hover:text-surface active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              <XCircle className="h-3.5 w-3.5" />
+                              <XCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
                               {cancellingId === id ? 'Cancelling...' : 'Cancel'}
                             </button>
                           )}
@@ -803,16 +795,16 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Verified Doctors Column */}
           <div className="clinical-card p-6 lg:col-span-5">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
               1. Select Verified Physician
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               All physicians carry active PMC medical licensure.
             </p>
 
             <div className="mt-4 space-y-3">
               {doctors.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#E2E8F0] p-6 text-center text-xs text-slate-500">
+                <div className="rounded-[10px] border border-dashed border-line p-6 text-center text-xs text-muted">
                   No verified doctors available right now.
                 </div>
               ) : (
@@ -829,30 +821,30 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                         setSelectedDoctorId(docId)
                         setBookingFeedback(null)
                       }}
-                      className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
+                      className={`flex w-full items-center gap-3.5 rounded-[10px] border p-4 text-left transition-colors duration-150 ${
                         isSelected
-                          ? 'border-[#1B3B35] bg-[#EEF4F2]/70 ring-1 ring-[#1B3B35]'
-                          : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                          ? 'border-brand bg-tint'
+                          : 'border-line bg-surface hover:border-accent hover:bg-tint-soft'
                       }`}
                     >
                       <img
                         src={avatarSrc}
                         alt={doc.full_name}
-                        className={`h-14 w-14 shrink-0 rounded-xl border object-cover object-top ${
-                          isSelected ? 'border-[#1B3B35]' : 'border-[#E2E8F0]'
+                        className={`h-12 w-12 shrink-0 rounded-full border object-cover object-top ${
+                          isSelected ? 'border-brand' : 'border-line'
                         }`}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-bold text-slate-900">
+                          <span className="truncate text-sm font-semibold text-ink">
                             {doc.full_name}
                           </span>
                           <StatusBadge label="PMC Verified" variant="emerald" />
                         </div>
-                        <div className="mt-0.5 text-xs font-medium text-slate-600">
+                        <div className="mt-0.5 text-xs font-medium text-muted">
                           {doc.specialty}
                         </div>
-                        <div className="mt-1 font-mono text-[11px] text-slate-400">
+                        <div className="mt-1 font-mono text-xs text-muted">
                           License: {doc.pmc_license}
                         </div>
                       </div>
@@ -865,28 +857,28 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
           {/* Date, Slots & Confirmation Form */}
           <div className="clinical-card p-6 lg:col-span-7">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
               2. Pick Date &amp; Time Slot
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               Crossed-out slots are reserved or fall inside the clinic minimum
               notice window.
             </p>
 
             {bookingFeedback && (
               <div
-                className={`mt-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
+                className={`animate-notice-in mt-4 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
                   bookingFeedback.type === 'success'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    ? 'border-status-success-border bg-status-success-bg text-status-success'
                     : bookingFeedback.type === 'conflict'
-                      ? 'border-amber-300 bg-amber-50 text-amber-900'
-                      : 'border-rose-200 bg-rose-50 text-rose-700'
+                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning'
+                      : 'border-status-danger-border bg-status-danger-bg text-status-danger'
                 }`}
               >
                 {bookingFeedback.type === 'success' ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                 ) : (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                 )}
                 <span>{bookingFeedback.message}</span>
               </div>
@@ -894,7 +886,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
             <form onSubmit={handleBookAppointment} className="mt-5 space-y-5">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <label className="clinical-label">
                   Preferred Date
                 </label>
                 <input
@@ -909,22 +901,28 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <label className="text-xs font-medium text-muted">
                     Available Slots
                   </label>
                   {slotsLoading && (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-muted">
                       Loading slots...
                     </span>
                   )}
                 </div>
 
                 {slotsError ? (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
+                  <div className="rounded-[6px] border border-status-danger-border bg-status-danger-bg p-4 text-xs text-status-danger">
                     {slotsError}
                   </div>
-                ) : slots.length === 0 && !slotsLoading ? (
-                  <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F4F7F6]/60 p-6 text-center text-xs text-slate-500">
+                ) : slotsLoading ? (
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+                    {Array.from({ length: 8 }).map((_, idx) => (
+                      <div key={idx} className="animate-skeleton-tint h-10 rounded-[6px]" />
+                    ))}
+                  </div>
+                ) : slots.length === 0 ? (
+                  <div className="rounded-[10px] border border-dashed border-line bg-tint-soft p-6 text-center text-xs text-muted">
                     No slots returned for this physician on {selectedDate}. Try
                     another date.
                   </div>
@@ -943,12 +941,12 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               ? 'Available'
                               : slot.reason || 'Unavailable'
                           }
-                          className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                          className={`rounded-[6px] border px-3 py-2.5 text-xs font-medium transition-colors duration-150 ${
                             !slot.is_available
-                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
+                              ? 'cursor-not-allowed border-line bg-tint-soft text-muted-icon line-through'
                               : active
-                                ? 'border-[#1B3B35] bg-[#1B3B35] text-white shadow-sm'
-                                : 'border-[#E2E8F0] bg-white text-slate-700 hover:border-[#1B3B35] hover:bg-[#EEF4F2]/50'
+                                ? 'border-brand bg-brand text-surface'
+                                : 'border-line bg-surface text-ink hover:border-accent hover:bg-tint'
                           }`}
                         >
                           {slot.label || formatSlotTime(slot.slot_start)}
@@ -960,7 +958,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <label className="clinical-label">
                   Reason for Visit
                 </label>
                 <textarea
@@ -974,7 +972,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-muted">
                   {selectedSlot
                     ? `Selected: ${formatDateTime(selectedSlot)}`
                     : 'Select an available slot pill above'}
@@ -988,8 +986,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   }
                   className="btn-primary"
                 >
-                  <CalendarPlus className="h-4 w-4" />
-                  {bookingLoading ? 'Confirming...' : 'Confirm Web Booking'}
+                  <CalendarPlus className="h-4 w-4" strokeWidth={1.5} />
+                  {bookingLoading ? 'Submitting...' : 'Book Appointment'}
                 </button>
               </div>
             </form>
@@ -1001,16 +999,22 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
       {activeTab === 'ehr' && (
         <div className="space-y-6">
           {ehrLoading ? (
-            <div className="clinical-card p-10 text-center text-sm text-slate-500">
-              Loading verified medical records...
+            <div className="clinical-card space-y-4 p-6">
+              <div className="animate-skeleton-tint h-12 w-1/2 rounded-[6px]" />
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="animate-skeleton-tint h-20 rounded-[10px]" />
+                <div className="animate-skeleton-tint h-20 rounded-[10px]" />
+                <div className="animate-skeleton-tint h-20 rounded-[10px]" />
+                <div className="animate-skeleton-tint h-20 rounded-[10px]" />
+              </div>
             </div>
           ) : !ehr ? (
             <div className="clinical-card p-8 text-center">
-              <FileHeart className="mx-auto h-9 w-9 text-slate-400" />
-              <h3 className="mt-3 text-base font-bold text-slate-800">
+              <FileHeart className="mx-auto h-7 w-7 text-muted-icon" strokeWidth={1.5} />
+              <h3 className="mt-3 text-base font-semibold text-ink">
                 No Verified EHR Record Found
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted">
                 {ehrNotice ||
                   'Your physician will populate your verified chart after your consultation.'}
               </p>
@@ -1018,27 +1022,25 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
           ) : (
             <>
               {/* Identity & Allergy Header */}
-              <div className="clinical-card p-6">
+              <div className="rounded-[10px] border border-line bg-tint p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1B3B35] text-white">
-                      <FileHeart className="h-6 w-6" />
-                    </div>
+                  <div className="flex items-center gap-3.5">
+                    <FileHeart className="h-6 w-6 shrink-0 text-brand" strokeWidth={1.5} />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-lg font-bold text-slate-900">
+                        <h2 className="text-lg font-semibold tracking-[-0.02em] text-brand">
                           {ehr.full_name || user.full_name}
                         </h2>
                         <StatusBadge label="Read-Only Verified EHR" variant="emerald" />
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span className="font-mono font-semibold text-slate-700">
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted">
+                        <span className="font-mono font-medium text-ink">
                           MRN: {ehr.mrn || user.mrn || `PT-${ehr.patient_id}`}
                         </span>
                         {ehr.gender && <span>Gender: {ehr.gender}</span>}
                         {ehr.blood_group && (
-                          <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-                            <Droplets className="h-3.5 w-3.5 text-[#0F3D2E]" />
+                          <span className="inline-flex items-center gap-1 font-medium text-ink">
+                            <Droplets className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
                             Blood Group: {ehr.blood_group}
                           </span>
                         )}
@@ -1050,8 +1052,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   <div>
                     {ehr.allergies &&
                     ehr.allergies.toLowerCase() !== 'none' ? (
-                      <div className="inline-flex items-center gap-2 rounded-lg border border-[#EBD2D5] bg-[#FDF4F4] px-3 py-1.5 text-xs font-semibold text-[#8B2635]">
-                        <ShieldAlert className="h-4 w-4 text-[#8B2635]" />
+                      <div className="inline-flex items-center gap-2 rounded-[6px] border border-status-danger bg-status-danger px-3 py-1.5 text-xs font-semibold text-surface">
+                        <ShieldAlert className="h-4 w-4" strokeWidth={1.5} />
                         Allergies: {ehr.allergies}
                       </div>
                     ) : (
@@ -1064,57 +1066,57 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 </div>
               </div>
 
-              {/* Vitals KPI Cards */}
+              {/* Vitals KPI Strip */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="clinical-card p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="flex items-center justify-between text-xs font-medium text-muted">
                     <span>Blood Pressure</span>
-                    <HeartPulse className="h-4 w-4 text-[#0F3D2E]" />
+                    <HeartPulse className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-slate-900">
+                  <div className="mt-2 text-2xl font-semibold text-ink tabular-nums">
                     {latestVitals?.bp_sys && latestVitals?.bp_dia
                       ? `${latestVitals.bp_sys}/${latestVitals.bp_dia}`
                       : '—'}
-                    <span className="ml-1 text-xs font-normal text-slate-500">
+                    <span className="ml-1 text-xs font-normal text-muted">
                       mmHg
                     </span>
                   </div>
                 </div>
 
                 <div className="clinical-card p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="flex items-center justify-between text-xs font-medium text-muted">
                     <span>Heart Rate</span>
-                    <HeartPulse className="h-4 w-4 text-[#0F3D2E]" />
+                    <HeartPulse className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-slate-900">
+                  <div className="mt-2 text-2xl font-semibold text-ink tabular-nums">
                     {latestVitals?.heart_rate ?? '—'}
-                    <span className="ml-1 text-xs font-normal text-slate-500">
+                    <span className="ml-1 text-xs font-normal text-muted">
                       bpm
                     </span>
                   </div>
                 </div>
 
                 <div className="clinical-card p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="flex items-center justify-between text-xs font-medium text-muted">
                     <span>Temperature</span>
-                    <Thermometer className="h-4 w-4 text-slate-500" />
+                    <Thermometer className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-slate-900">
+                  <div className="mt-2 text-2xl font-semibold text-ink tabular-nums">
                     {latestVitals?.temp ?? '—'}
-                    <span className="ml-1 text-xs font-normal text-slate-500">
+                    <span className="ml-1 text-xs font-normal text-muted">
                       °C / °F
                     </span>
                   </div>
                 </div>
 
                 <div className="clinical-card p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="flex items-center justify-between text-xs font-medium text-muted">
                     <span>SpO2 Saturation</span>
-                    <Wind className="h-4 w-4 text-slate-500" />
+                    <Wind className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-slate-900">
+                  <div className="mt-2 text-2xl font-semibold text-ink tabular-nums">
                     {latestVitals?.spo2 ?? '—'}
-                    <span className="ml-1 text-xs font-normal text-slate-500">
+                    <span className="ml-1 text-xs font-normal text-muted">
                       %
                     </span>
                   </div>
@@ -1125,13 +1127,13 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="clinical-card p-6">
                   <div className="mb-4 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-[#1B3B35]" />
-                    <h3 className="text-base font-bold text-slate-900">
+                    <FileText className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+                    <h3 className="text-base font-semibold tracking-[-0.02em] text-brand">
                       ICD-10 Diagnoses
                     </h3>
                   </div>
                   {diagnosesList.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       No ICD-10 diagnoses recorded yet.
                     </p>
                   ) : (
@@ -1139,19 +1141,19 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                       {diagnosesList.map((d, idx) => (
                         <div
                           key={d.id ?? idx}
-                          className="rounded-xl border border-[#E2E8F0] bg-[#F4F7F6]/60 p-3.5"
+                          className="rounded-[10px] border border-line bg-tint-soft p-3.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="rounded-md bg-[#1B3B35] px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                            <span className="rounded-[6px] bg-brand px-2 py-0.5 font-mono text-xs font-medium text-surface">
                               {d.icd_code}
                             </span>
                             {d.diagnosed_at && (
-                              <span className="text-[11px] text-slate-400">
+                              <span className="text-xs text-muted">
                                 {formatDateTime(d.diagnosed_at)}
                               </span>
                             )}
                           </div>
-                          <p className="mt-2 text-sm font-medium text-slate-800">
+                          <p className="mt-2 text-sm font-medium text-ink">
                             {d.diagnosis_description}
                           </p>
                         </div>
@@ -1162,13 +1164,13 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
                 <div className="clinical-card p-6">
                   <div className="mb-4 flex items-center gap-2">
-                    <Pill className="h-4 w-4 text-[#1B3B35]" />
-                    <h3 className="text-base font-bold text-slate-900">
+                    <Pill className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+                    <h3 className="text-base font-semibold tracking-[-0.02em] text-brand">
                       Prescriptions
                     </h3>
                   </div>
                   {prescriptionsList.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       No active prescriptions recorded.
                     </p>
                   ) : (
@@ -1176,15 +1178,15 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                       {prescriptionsList.map((rx, idx) => (
                         <div
                           key={rx.id ?? idx}
-                          className="rounded-xl border border-[#E2E8F0] bg-[#F4F7F6]/60 p-3.5"
+                          className="rounded-[10px] border border-line bg-tint-soft p-3.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-slate-900">
+                            <span className="text-sm font-semibold text-ink">
                               {rx.medication}
                             </span>
                             <StatusBadge label={rx.dosage} variant="blue" />
                           </div>
-                          <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-slate-600">
+                          <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-muted">
                             <span>Frequency: {rx.frequency}</span>
                             <span>Duration: {rx.duration}</span>
                           </div>
@@ -1197,10 +1199,10 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
               {/* Physician Post-Care Instructions */}
               <div className="clinical-card p-6">
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-semibold tracking-[-0.02em] text-brand">
                   Physician Post-Care Instructions
                 </h3>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">
                   {postCareInstructions ||
                     'No special post-care instructions recorded yet.'}
                 </p>
@@ -1214,35 +1216,35 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
       {activeTab === 'ai' && (
         <div className="space-y-4">
           {/* Persistent Educational Disclaimer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7DEC8] bg-[#FAF8F2] px-4 py-3 text-xs text-[#6B5016]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-line bg-tint px-4 py-3 text-xs text-ink">
             <div className="flex items-center gap-2.5">
-              <Info className="h-4 w-4 shrink-0 text-[#7A5915]" />
+              <Info className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.5} />
               <span className="font-medium">{EDUCATIONAL_DISCLAIMER}</span>
             </div>
             <button
               type="button"
               onClick={() => setShowEscalateModal(true)}
-              className="btn-secondary !px-3 !py-1.5 text-xs"
+              className="btn-primary !px-3.5 !py-1.5 text-xs"
             >
-              <PhoneCall className="h-3.5 w-3.5" />
+              <PhoneCall className="h-3.5 w-3.5" strokeWidth={1.5} />
               Request Staff Callback
             </button>
           </div>
 
-          <div className="clinical-card flex h-[560px] flex-col overflow-hidden">
+          <div className="clinical-card flex h-[calc(100vh-210px)] min-h-[520px] flex-col overflow-hidden">
             {/* Chat Header */}
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <div className="flex items-center gap-3">
                 <img
                   src="/images/hero-care-team.jpg"
                   alt="MediFront Clinical Care Team"
-                  className="h-10 w-10 shrink-0 rounded-xl border border-[#E2E8F0] object-cover"
+                  className="h-10 w-10 shrink-0 rounded-full border border-line object-cover"
                 />
                 <div>
-                  <div className="text-sm font-bold text-slate-900">
+                  <div className="text-sm font-semibold text-ink">
                     MediFront Grounded Post-Care Guide
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-muted">
                     Answers strictly from doctor-approved clinical guidelines
                   </div>
                 </div>
@@ -1260,7 +1262,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
             </div>
 
             {/* Messages Area */}
-            <div className="flex-1 space-y-4 overflow-y-auto bg-[#F4F7F6]/50 p-5">
+            <div className="flex-1 space-y-4 overflow-y-auto bg-tint-soft p-5">
               {chatMessages.map((msg) => {
                 const isSourcesOpen = Boolean(expandedCitations[msg.id])
                 return (
@@ -1271,16 +1273,16 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   }`}
                 >
                   <div
-                    className={`max-w-2xl rounded-2xl px-4 py-3 text-sm transition-shadow duration-150 ${
+                    className={`max-w-2xl rounded-[10px] px-4 py-3 text-sm ${
                       msg.sender === 'user'
-                        ? 'bg-[#1B3B35] text-white'
-                        : 'border border-[#E2E8F0] bg-white text-slate-800 shadow-sm'
+                        ? 'bg-brand text-surface'
+                        : 'border border-line bg-surface text-ink'
                     }`}
                   >
                     {/* Emergency Escalation Banner */}
                     {msg.escalated && (
-                      <div className="animate-notice-in mb-3 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
-                        <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <div className="animate-notice-in mb-3 flex items-start gap-2 rounded-[6px] border border-status-danger bg-status-danger px-3.5 py-2.5 text-xs font-semibold text-surface">
+                        <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                         <div>
                           HIGH-RISK EMERGENCY ALERT: Your message requires
                           immediate medical attention. Please seek emergency
@@ -1292,8 +1294,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
                     {/* Dosage / Out-of-Scope Refusal Callout */}
                     {msg.refusal && (
-                      <div className="animate-notice-in mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
-                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                      <div className="animate-notice-in mb-3 flex items-start gap-2 rounded-[6px] border border-line bg-tint px-3.5 py-2.5 text-xs font-medium text-ink">
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={1.5} />
                         <div>
                           Clinical Safety Refusal: MediFront AI cannot
                           prescribe, adjust medication dosages, or diagnose new
@@ -1307,7 +1309,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                     </p>
 
                     {(msg.refusal || msg.noGroundedAnswer) && (
-                      <div className="animate-notice-in mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E7DEC8] bg-[#FAF8F2] px-3 py-2 text-xs text-[#6B5016]">
+                      <div className="animate-notice-in mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-line bg-tint px-3 py-2 text-xs text-ink">
                         <span>
                           {msg.noGroundedAnswer
                             ? 'Need help from our care team?'
@@ -1316,17 +1318,17 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowEscalateModal(true)}
-                          className="btn-primary !px-2.5 !py-1 text-[11px]"
+                          className="btn-primary !px-2.5 !py-1 text-xs"
                         >
-                          <PhoneCall className="h-3 w-3" />
+                          <PhoneCall className="h-3 w-3" strokeWidth={1.5} />
                           Request Staff Callback
                         </button>
                       </div>
                     )}
 
-                    {/* Minimal Expandable References (hidden pills by default) */}
+                    {/* Minimal Expandable References */}
                     {msg.citations && msg.citations.length > 0 && (
-                      <div className="mt-2.5 border-t border-slate-100 pt-2">
+                      <div className="mt-2.5 border-t border-line pt-2">
                         <button
                           type="button"
                           onClick={() =>
@@ -1335,10 +1337,10 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               [msg.id]: !isSourcesOpen,
                             }))
                           }
-                          className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition duration-150 hover:bg-slate-100 hover:text-slate-800"
+                          className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-tint hover:text-brand"
                           aria-expanded={isSourcesOpen}
                         >
-                          <FileText className="h-3 w-3" />
+                          <FileText className="h-3 w-3" strokeWidth={1.5} />
                           <span>
                             {isSourcesOpen
                               ? 'Hide references'
@@ -1348,6 +1350,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                             className={`h-3 w-3 transition-transform duration-150 ease-out ${
                               isSourcesOpen ? 'rotate-180' : ''
                             }`}
+                            strokeWidth={1.5}
                           />
                         </button>
 
@@ -1357,7 +1360,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                           }`}
                         >
                           <div className="collapsible-inner">
-                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F7F6]/70 px-3 py-2 text-[11px] text-slate-600 space-y-1">
+                            <div className="space-y-1 rounded-[6px] border border-line bg-tint-soft px-3 py-2 text-xs text-muted">
                               {msg.citations.map((cit, idx) => {
                                 const label =
                                   typeof cit === 'string'
@@ -1371,8 +1374,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                                     : ''
                                 return (
                                   <div key={idx} className="flex items-center gap-1.5">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                    <span className="font-medium text-slate-700">
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                                    <span className="font-medium text-ink">
                                       {label}
                                       {scoreText}
                                     </span>
@@ -1386,16 +1389,16 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                     )}
 
                     {msg.disclaimer && (
-                      <p className="mt-2 text-[11px] italic text-slate-400">
+                      <p className="mt-2 text-xs text-muted">
                         {msg.disclaimer}
                       </p>
                     )}
 
                     <div
-                      className={`mt-1.5 text-[10px] ${
+                      className={`mt-1.5 text-[11px] ${
                         msg.sender === 'user'
-                          ? 'text-emerald-100/70'
-                          : 'text-slate-400'
+                          ? 'text-white/75'
+                          : 'text-muted'
                       }`}
                     >
                       {msg.timestamp}
@@ -1406,7 +1409,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
               })}
               {chatSending && (
                 <div className="animate-chat-msg flex justify-start">
-                  <div className="inline-flex items-center gap-2.5 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
+                  <div className="inline-flex items-center gap-2.5 rounded-[10px] border border-line bg-surface px-4 py-3 text-xs text-muted">
                     <span className="inline-flex items-center gap-1" aria-hidden="true">
                       <span className="typing-dot" />
                       <span className="typing-dot typing-dot-2" />
@@ -1422,7 +1425,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
             {/* Chat Input */}
             <form
               onSubmit={handleSendChat}
-              className="flex items-center gap-3 border-t border-[#E2E8F0] bg-white p-4"
+              className="flex items-center gap-3 border-t border-line bg-surface p-4"
             >
               <input
                 type="text"
@@ -1436,7 +1439,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 disabled={chatSending || !chatInput.trim()}
                 className="btn-primary shrink-0"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-4 w-4" strokeWidth={1.5} />
                 Ask Guide
               </button>
             </form>
@@ -1469,33 +1472,31 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
       {/* Request Staff Callback Modal */}
       {showEscalateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="clinical-card animate-notice-in w-full max-w-md p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4">
+          <div className="clinical-card animate-modal-in floating-layer w-full max-w-md p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                  <PhoneCall className="h-4 w-4" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900">
+                <PhoneCall className="h-4 w-4 text-brand" strokeWidth={1.5} />
+                <h3 className="text-base font-semibold tracking-[-0.02em] text-brand">
                   Request Staff Callback
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowEscalateModal(false)}
-                className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+                className="text-xs font-medium text-muted hover:text-ink"
               >
                 Close
               </button>
             </div>
 
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-muted">
               Describe your symptom or concern. Our clinical staff will review
               your request and follow up promptly.
             </p>
 
             {escalateFeedback && (
-              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <div className="animate-notice-in mt-3 rounded-[6px] border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success">
                 {escalateFeedback}
               </div>
             )}

@@ -2,6 +2,7 @@ import axios, { AxiosError } from 'axios'
 import type {
   AdminDoctorItem,
   AdminOverview,
+  AdminStaffItem,
   Appointment,
   AuditLogEntry,
   BookAppointmentPayload,
@@ -9,6 +10,8 @@ import type {
   ClinicSettings,
   CreateDoctorPayload,
   CreateEHRPayload,
+  CreateStaffPayload,
+  CreateVitalsPayload,
   CreateWorkingHoursPayload,
   DoctorEditAppointmentPayload,
   DoctorResolvePayload,
@@ -25,10 +28,12 @@ import type {
   RegisterPayload,
   RegisterResponse,
   SpecialtyItem,
+  StaffOverviewResponse,
   TimeSlot,
   UpdateProfilePayload,
   UpdateWorkingHourPayload,
   User,
+  VitalsRecord,
   WorkingHourRule,
 } from '../types'
 
@@ -282,6 +287,30 @@ export const clinicalApi = {
       status,
     })
   },
+  async completeConsultation(
+    appointmentId: number,
+    completed = true
+  ): Promise<{ appointment_id: number; status: string; consultation_completed: boolean }> {
+    const { data } = await apiClient.patch<{
+      appointment_id: number
+      status: string
+      consultation_completed: boolean
+    }>(`/clinical/appointments/${appointmentId}/complete`, { completed })
+    return data
+  },
+  async getStaffOverview(): Promise<StaffOverviewResponse> {
+    const { data } = await apiClient.get<StaffOverviewResponse>(
+      '/clinical/staff/overview'
+    )
+    return data
+  },
+  async recordVitals(payload: CreateVitalsPayload): Promise<VitalsRecord> {
+    const { data } = await apiClient.post<VitalsRecord>(
+      '/clinical/vitals',
+      payload
+    )
+    return data
+  },
 }
 
 // ── RAG Post-Care AI & Knowledge Base ───────────────────────────────────────
@@ -411,6 +440,17 @@ export const adminApi = {
   async createDoctor(payload: CreateDoctorPayload): Promise<AdminDoctorItem> {
     const { data } = await apiClient.post<AdminDoctorItem>(
       '/admin/doctors',
+      payload
+    )
+    return data
+  },
+  async getStaff(): Promise<AdminStaffItem[]> {
+    const { data } = await apiClient.get<AdminStaffItem[]>('/admin/staff')
+    return Array.isArray(data) ? data : []
+  },
+  async createStaff(payload: CreateStaffPayload): Promise<AdminStaffItem> {
+    const { data } = await apiClient.post<AdminStaffItem>(
+      '/admin/staff',
       payload
     )
     return data

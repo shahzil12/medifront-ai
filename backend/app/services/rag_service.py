@@ -427,6 +427,8 @@ def init_rag_schema_and_backfill(db_session_factory) -> None:
     _add_column_if_missing("escalation_cases", "risk_level", "VARCHAR(20) DEFAULT 'Medium'")
     kw_ddl = "JSONB" if engine.dialect.name == "postgresql" else "TEXT"
     _add_column_if_missing("clinic_settings", "escalation_keywords", kw_ddl)
+    bool_ddl = "BOOLEAN DEFAULT FALSE" if engine.dialect.name == "postgresql" else "INTEGER DEFAULT 0"
+    _add_column_if_missing("appointments", "consultation_completed", bool_ddl)
 
     # Enforce PostgreSQL num_nonnulls(doc_id, instruction_id) = 1 exclusive-arc check constraint
     if engine.dialect.name == "postgresql":
@@ -470,6 +472,21 @@ def init_rag_schema_and_backfill(db_session_factory) -> None:
                 has_chunks = db.query(DocumentChunk).filter(DocumentChunk.doc_id == kb.id).first()
                 if not has_chunks and kb.content and kb.content.strip():
                     _create_chunks_for_knowledge_doc(db, kb)
+
+        # Normalize legacy appointment statuses strictly to Pending | Confirmed | Cancelled
+        for appt in db.query(Appointment).all():
+            if appt.consultation_completed is None:
+                appt.consultation_completed = False
+            st = (appt.status or "").strip()
+            if st == "Completed":
+                appt.status = "Confirmed"
+                appt.consultation_completed = True
+            elif st in {"Checked-In", "In Consultation"}:
+                appt.status = "Confirmed"
+            elif st == "No-Show":
+                appt.status = "Cancelled"
+            elif st not in {"Pending", "Confirmed", "Cancelled"}:
+                appt.status = "Pending"
 
         db.commit()
     finally:
