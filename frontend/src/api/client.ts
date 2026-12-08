@@ -2,27 +2,48 @@ import axios, { AxiosError } from 'axios'
 import type {
   AdminDoctorItem,
   AdminOverview,
+  AdminStaffItem,
   Appointment,
   AuditLogEntry,
   BookAppointmentPayload,
+  ChangePasswordPayload,
   ClinicSettings,
+  CreateDoctorPayload,
   CreateEHRPayload,
+  CreateStaffPayload,
+  CreateVitalsPayload,
+  CreateWorkingHoursPayload,
+  DoctorEditAppointmentPayload,
   DoctorResolvePayload,
   DoctorSummary,
   DoctorTodayDashboard,
   EHRRecord,
   EscalationItem,
   LoginResponse,
+  PersistedChatSession,
+  QueueAppointment,
   RagChatResponse,
   RagKnowledgeDoc,
+  RagRetrieveResponse,
   RegisterPayload,
   RegisterResponse,
+  SpecialtyItem,
+  StaffOverviewResponse,
   TimeSlot,
+  UpdateProfilePayload,
+  UpdateWorkingHourPayload,
   User,
+  VitalsRecord,
+  WorkingHourRule,
 } from '../types'
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
+
+export function getAlertsWebSocketUrl(token: string): string {
+  const wsBase = API_BASE_URL.replace(/^http/i, 'ws')
+  return `${wsBase}/rag/ws/alerts?token=${encodeURIComponent(token)}`
+}
 
 export const TOKEN_STORAGE_KEY = 'medifront_token'
 export const USER_STORAGE_KEY = 'medifront_user'
@@ -121,6 +142,33 @@ export const authApi = {
     )
     return data
   },
+  async getMe(): Promise<User> {
+    const { data } = await apiClient.get<User>('/auth/me')
+    return data
+  },
+  async getProfile(): Promise<User> {
+    const { data } = await apiClient.get<User>('/auth/profile')
+    return data
+  },
+  async updateProfile(payload: UpdateProfilePayload): Promise<User> {
+    const { data } = await apiClient.patch<User>('/auth/profile', payload)
+    return data
+  },
+  async changePassword(payload: ChangePasswordPayload): Promise<{ message: string }> {
+    const { data } = await apiClient.post<{ message: string }>(
+      '/auth/change-password',
+      payload
+    )
+    return data
+  },
+  async uploadAvatar(file: File): Promise<User> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await apiClient.post<User>('/auth/profile/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  },
 }
 
 // ── Scheduling ──────────────────────────────────────────────────────────────
@@ -166,6 +214,51 @@ export const schedulingApi = {
       payload
     )
   },
+  async getDoctorUpcoming(days = 14): Promise<QueueAppointment[]> {
+    const { data } = await apiClient.get<QueueAppointment[]>(
+      '/scheduling/doctor/upcoming',
+      { params: { days } }
+    )
+    return Array.isArray(data) ? data : []
+  },
+  async doctorEditAppointment(
+    appointmentId: number,
+    payload: DoctorEditAppointmentPayload
+  ): Promise<QueueAppointment> {
+    const { data } = await apiClient.patch<QueueAppointment>(
+      `/scheduling/${appointmentId}/doctor-edit`,
+      payload
+    )
+    return data
+  },
+  async getDoctorWorkingHours(): Promise<WorkingHourRule[]> {
+    const { data } = await apiClient.get<WorkingHourRule[]>(
+      '/scheduling/doctor/working-hours'
+    )
+    return Array.isArray(data) ? data : []
+  },
+  async addDoctorWorkingHours(
+    payload: CreateWorkingHoursPayload
+  ): Promise<WorkingHourRule[]> {
+    const { data } = await apiClient.post<WorkingHourRule[]>(
+      '/scheduling/doctor/working-hours',
+      payload
+    )
+    return Array.isArray(data) ? data : []
+  },
+  async updateDoctorWorkingHour(
+    whId: number,
+    payload: UpdateWorkingHourPayload
+  ): Promise<WorkingHourRule> {
+    const { data } = await apiClient.patch<WorkingHourRule>(
+      `/scheduling/doctor/working-hours/${whId}`,
+      payload
+    )
+    return data
+  },
+  async deleteDoctorWorkingHour(whId: number): Promise<void> {
+    await apiClient.delete(`/scheduling/doctor/working-hours/${whId}`)
+  },
 }
 
 // ── Clinical / EHR ──────────────────────────────────────────────────────────
@@ -194,19 +287,65 @@ export const clinicalApi = {
       status,
     })
   },
+  async completeConsultation(
+    appointmentId: number,
+    completed = true
+  ): Promise<{ appointment_id: number; status: string; consultation_completed: boolean }> {
+    const { data } = await apiClient.patch<{
+      appointment_id: number
+      status: string
+      consultation_completed: boolean
+    }>(`/clinical/appointments/${appointmentId}/complete`, { completed })
+    return data
+  },
+  async getStaffOverview(): Promise<StaffOverviewResponse> {
+    const { data } = await apiClient.get<StaffOverviewResponse>(
+      '/clinical/staff/overview'
+    )
+    return data
+  },
+  async recordVitals(payload: CreateVitalsPayload): Promise<VitalsRecord> {
+    const { data } = await apiClient.post<VitalsRecord>(
+      '/clinical/vitals',
+      payload
+    )
+    return data
+  },
 }
 
 // ── RAG Post-Care AI & Knowledge Base ───────────────────────────────────────
 export const ragApi = {
-  async chat(message: string): Promise<RagChatResponse> {
-    const { data } = await apiClient.post<RagChatResponse>('/rag/chat', {
-      message,
+  async chat(message: string, sessionId?: number): Promise<RagChatResponse> {
+    const { data } = await apiClient.post<RagChatResponse>(
+      '/rag/chat',
+      {
+        message,
+        session_id: sessionId,
+      },
+      { timeout: 120000 }
+    )
+    return data
+  },
+  async getChatHistory(): Promise<PersistedChatSession[]> {
+    const { data } = await apiClient.get<PersistedChatSession[]>('/rag/chat/history')
+    return Array.isArray(data) ? data : []
+  },
+  async startNewChatSession(): Promise<{ session_id: number; started_at: string }> {
+    const { data } = await apiClient.post<{ session_id: number; started_at: string }>(
+      '/rag/chat/sessions/new'
+    )
+    return data
+  },
+  async escalate(reason: string, sessionId?: number): Promise<unknown> {
+    const { data } = await apiClient.post('/rag/escalate', {
+      reason,
+      session_id: sessionId,
     })
     return data
   },
-  async escalate(reason: string): Promise<unknown> {
-    const { data } = await apiClient.post('/rag/escalate', { reason })
-    return data
+  async getSpecialties(): Promise<SpecialtyItem[]> {
+    const { data } = await apiClient.get<SpecialtyItem[]>('/rag/specialties')
+    return Array.isArray(data) ? data : []
   },
   async getKnowledge(): Promise<RagKnowledgeDoc[]> {
     const { data } = await apiClient.get<
@@ -219,6 +358,7 @@ export const ragApi = {
     title: string
     category: string
     content: string
+    specialty_id?: number | null
   }): Promise<RagKnowledgeDoc> {
     const { data } = await apiClient.post<RagKnowledgeDoc>(
       '/rag/knowledge',
@@ -226,16 +366,67 @@ export const ragApi = {
     )
     return data
   },
+  async uploadKnowledge(formData: FormData): Promise<RagKnowledgeDoc> {
+    const { data } = await apiClient.post<RagKnowledgeDoc>(
+      '/rag/knowledge/upload',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    )
+    return data
+  },
+  async updateKnowledge(
+    docId: number,
+    payload: {
+      title?: string
+      category?: string
+      content?: string
+      specialty_id?: number | null
+    }
+  ): Promise<RagKnowledgeDoc> {
+    const { data } = await apiClient.put<RagKnowledgeDoc>(
+      `/rag/knowledge/${docId}`,
+      payload
+    )
+    return data
+  },
+  async deleteKnowledge(docId: number): Promise<void> {
+    await apiClient.delete(`/rag/knowledge/${docId}`)
+  },
+  async retryKnowledge(docId: number): Promise<RagKnowledgeDoc> {
+    const { data } = await apiClient.post<RagKnowledgeDoc>(
+      `/rag/knowledge/${docId}/retry`
+    )
+    return data
+  },
   async approveKnowledge(docId: number): Promise<void> {
     await apiClient.patch(`/rag/knowledge/${docId}/approve`)
+  },
+  async retrieveTest(payload: {
+    query: string
+    scope: 'clinic_general_voice' | 'patient_post_care'
+    specialty_id?: number | null
+    top_k?: number
+    include_below_threshold?: boolean
+  }): Promise<RagRetrieveResponse> {
+    const { data } = await apiClient.post<RagRetrieveResponse>(
+      '/rag/retrieve',
+      payload
+    )
+    return data
   },
 }
 
 // ── Admin Governance ────────────────────────────────────────────────────────
 export const adminApi = {
   async getOverview(): Promise<AdminOverview> {
-    const { data } = await apiClient.get<AdminOverview>('/admin/overview')
-    return data
+    const { data } = await apiClient.get<
+      AdminOverview | { metrics: AdminOverview }
+    >('/admin/overview')
+    return 'metrics' in data ? data.metrics : data
   },
   async getDoctors(): Promise<AdminDoctorItem[]> {
     const { data } = await apiClient.get<
@@ -246,6 +437,24 @@ export const adminApi = {
   async verifyDoctor(doctorId: number): Promise<void> {
     await apiClient.patch(`/admin/doctors/${doctorId}/verify`)
   },
+  async createDoctor(payload: CreateDoctorPayload): Promise<AdminDoctorItem> {
+    const { data } = await apiClient.post<AdminDoctorItem>(
+      '/admin/doctors',
+      payload
+    )
+    return data
+  },
+  async getStaff(): Promise<AdminStaffItem[]> {
+    const { data } = await apiClient.get<AdminStaffItem[]>('/admin/staff')
+    return Array.isArray(data) ? data : []
+  },
+  async createStaff(payload: CreateStaffPayload): Promise<AdminStaffItem> {
+    const { data } = await apiClient.post<AdminStaffItem>(
+      '/admin/staff',
+      payload
+    )
+    return data
+  },
   async toggleUserActive(userId: number): Promise<void> {
     await apiClient.patch(`/admin/users/${userId}/toggle-active`)
   },
@@ -254,11 +463,10 @@ export const adminApi = {
     return data
   },
   async updateSettings(settings: ClinicSettings): Promise<ClinicSettings> {
-    const { data } = await apiClient.put<ClinicSettings>(
-      '/admin/settings',
-      settings
-    )
-    return data
+    const { data } = await apiClient.put<
+      ClinicSettings | { settings: ClinicSettings }
+    >('/admin/settings', settings)
+    return 'settings' in data ? data.settings : data
   },
   async getEscalations(): Promise<EscalationItem[]> {
     const { data } = await apiClient.get<

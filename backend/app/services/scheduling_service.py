@@ -25,18 +25,14 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
     settings = get_clinic_settings(db)
     min_allowed_time = datetime.now() + timedelta(minutes=settings.min_notice_minutes)
 
-    wh = (
+    wh_list = (
         db.query(WorkingHour)
         .filter(WorkingHour.doctor_id == doctor_id, WorkingHour.weekday == target_date.weekday())
-        .first()
+        .order_by(WorkingHour.start_time.asc())
+        .all()
     )
-    if not wh:
+    if not wh_list:
         return {"doctor_id": doctor_id, "date": date_str, "slots": []}
-
-    start_h, start_m = map(int, wh.start_time.split(":"))
-    end_h, end_m = map(int, wh.end_time.split(":"))
-    cursor = datetime.combine(target_date, datetime.min.time()).replace(hour=start_h, minute=start_m)
-    end_dt = datetime.combine(target_date, datetime.min.time()).replace(hour=end_h, minute=end_m)
 
     day_start = datetime.combine(target_date, datetime.min.time())
     day_end = day_start + timedelta(days=1)
@@ -54,16 +50,28 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
     booked_starts = {a.slot_start.strftime("%H:%M") for a in booked}
 
     slots = []
-    while cursor + timedelta(minutes=wh.slot_minutes) <= end_dt:
-        time_label = cursor.strftime("%H:%M")
-        is_free = (time_label not in booked_starts) and (cursor >= min_allowed_time)
-        slots.append({
-            "slot_start": cursor.isoformat(),
-            "slot_end": (cursor + timedelta(minutes=wh.slot_minutes)).isoformat(),
-            "label": time_label,
-            "is_available": is_free,
-        })
-        cursor += timedelta(minutes=wh.slot_minutes)
+    seen_starts: set[str] = set()
+    for wh in wh_list:
+        start_h, start_m = map(int, wh.start_time.split(":"))
+        end_h, end_m = map(int, wh.end_time.split(":"))
+        slot_mins = wh.slot_minutes if wh.slot_minutes and wh.slot_minutes > 0 else 30
+        cursor = datetime.combine(target_date, datetime.min.time()).replace(hour=start_h, minute=start_m)
+        end_dt = datetime.combine(target_date, datetime.min.time()).replace(hour=end_h, minute=end_m)
+
+        while cursor + timedelta(minutes=slot_mins) <= end_dt:
+            time_label = cursor.strftime("%H:%M")
+            if time_label not in seen_starts:
+                seen_starts.add(time_label)
+                is_free = (time_label not in booked_starts) and (cursor >= min_allowed_time)
+                slots.append({
+                    "slot_start": cursor.isoformat(),
+                    "slot_end": (cursor + timedelta(minutes=slot_mins)).isoformat(),
+                    "label": time_label,
+                    "is_available": is_free,
+                })
+            cursor += timedelta(minutes=slot_mins)
+
+    slots.sort(key=lambda s: s["slot_start"])
 
     return {
         "doctor_id": doctor_id,
@@ -71,6 +79,21 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
         "min_notice_minutes": settings.min_notice_minutes,
         "slots": slots,
     }
+
+def _to_naive_local(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def _get_slot_minutes(db: Session, doctor_id: int, weekday: int) -> int:
+    wh = (
+        db.query(WorkingHour)
+        .filter(WorkingHour.doctor_id == doctor_id, WorkingHour.weekday == weekday)
+        .first()
+    )
+    return wh.slot_minutes if wh and wh.slot_minutes else 30
+
 
 def book_appointment_atomic(
     db: Session,
@@ -80,6 +103,7 @@ def book_appointment_atomic(
     reason: str,
     channel: str = "Web",
 ) -> Appointment:
+    slot_start = _to_naive_local(slot_start)
     settings = get_clinic_settings(db)
     if slot_start < datetime.now() + timedelta(minutes=settings.min_notice_minutes):
         raise HTTPException(
@@ -105,14 +129,15 @@ def book_appointment_atomic(
     if conflict:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This time slot is already booked")
 
+    slot_minutes = _get_slot_minutes(db, doctor.id, slot_start.weekday())
     appt = Appointment(
         doctor_id=doctor.id,
         patient_id=patient.id,
         slot_start=slot_start,
-        slot_end=slot_start + timedelta(minutes=30),
+        slot_end=slot_start + timedelta(minutes=slot_minutes),
         channel=channel,
         reason=reason,
-        status="Confirmed",
+        status="Pending",
     )
     db.add(appt)
     db.commit()
@@ -128,6 +153,8 @@ def doctor_resolve_conflict_appointment(
     new_slot_start: datetime | None = None,
 ) -> Appointment:
     doctor = db.query(Doctor).filter(Doctor.user_id == doctor_user.id).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor profile not found")
     appt = db.query(Appointment).filter(Appointment.id == appointment_id, Appointment.doctor_id == doctor.id).first()
     if not appt:
         raise HTTPException(status_code=404, detail="Appointment not found for this physician")
@@ -136,9 +163,11 @@ def doctor_resolve_conflict_appointment(
         appt.status = "Cancelled"
         appt.notice_message = f"Cancelled by Dr. {doctor_user.full_name}: {reason}"
     elif action == "move" and new_slot_start:
-        appt.slot_start = new_slot_start
-        appt.slot_end = new_slot_start + timedelta(minutes=30)
-        appt.notice_message = f"Rescheduled to {new_slot_start.strftime('%Y-%m-%d %H:%M')} by Dr. {doctor_user.full_name}: {reason}"
+        normalized_start = _to_naive_local(new_slot_start)
+        slot_minutes = _get_slot_minutes(db, doctor.id, normalized_start.weekday())
+        appt.slot_start = normalized_start
+        appt.slot_end = normalized_start + timedelta(minutes=slot_minutes)
+        appt.notice_message = f"Rescheduled to {normalized_start.strftime('%Y-%m-%d %H:%M')} by Dr. {doctor_user.full_name}: {reason}"
     else:
         raise HTTPException(status_code=400, detail="Provide action='cancel' or action='move' with new_slot_start")
 

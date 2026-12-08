@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta
 from passlib.context import CryptContext
+from app.adapters.audit_adapter import enqueue_audit
 from app.database import Base, SessionLocal, engine
-from app.models import Appointment, AuditLog, Doctor, EHREntry, KnowledgeDoc, Patient, User, WorkingHour
+from app.models import Appointment, Doctor, EHREntry, KnowledgeDoc, Patient, PatientVital, User, WorkingHour
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -46,6 +47,17 @@ def run_seed():
     db.add(doctor)
     db.flush()
 
+    # 2b. Medical Staff User
+    staff_user = User(
+        full_name="Ayesha Khan (Medical Staff)",
+        email="staff@medifront.ai",
+        phone="+92 300 7778899",
+        gender="Female",
+        hashed_password=pwd_context.hash("staff123"),
+        role="staff",
+    )
+    db.add(staff_user)
+
     # 3. Working Hours (Monday=0 to Saturday=5, 09:00 to 17:00)
     for day in range(6):
         db.add(WorkingHour(doctor_id=doctor.id, weekday=day, start_time="09:00", end_time="17:00", slot_minutes=30))
@@ -65,6 +77,7 @@ def run_seed():
     patient = Patient(
         user_id=pat_user.id,
         mrn="MRN-1001",
+        full_name="Usman Tariq",
         blood_group="O+",
         allergies="Penicillin",
     )
@@ -80,10 +93,24 @@ def run_seed():
         slot_end=today_slot + timedelta(minutes=30),
         channel="Web",
         reason="Blood Pressure & Chest Checkup",
-        status="Checked-In",
+        status="Confirmed",
     )
     db.add(appt)
     db.flush()
+
+    db.add(PatientVital(
+        patient_id=patient.id,
+        appointment_id=appt.id,
+        recorded_by_name="Ayesha Khan (Medical Staff)",
+        bp_sys=132,
+        bp_dia=86,
+        heart_rate=78,
+        temp=36.8,
+        spo2=98,
+        weight=74.0,
+        height=175.0,
+        notes="Initial intake vitals recorded prior to physician review.",
+    ))
 
     # 6. Initial Verified EHR Entry
     db.add(EHREntry(
@@ -120,17 +147,16 @@ def run_seed():
         ),
     ])
 
-    # 8. Initial Audit Log
-    db.add(AuditLog(
-        actor_email="system@medifront.ai",
-        actor_role="admin",
-        action="SYSTEM_SEED",
-        resource="Database",
-        details="Initial demo accounts, EHR, and RAG knowledge protocols seeded.",
-    ))
-
     db.commit()
     db.close()
+    enqueue_audit(
+        None,
+        "system@medifront.ai",
+        "admin",
+        "SYSTEM_SEED",
+        "Database",
+        "Initial demo accounts, EHR, and RAG knowledge protocols seeded.",
+    )
     print("Seed completed successfully! Tables created & demo data added.")
 
 if __name__ == "__main__":

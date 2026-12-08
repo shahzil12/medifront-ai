@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+python-dotenv
+passlib[bcrypt]
+bcrypt==4.0.1
+python-jose[cryptography]
+pydantic[email]
+email-validator
+httpx
+scikit-learn
+python-multipart
+pypdf
+python-docx
+pgvector

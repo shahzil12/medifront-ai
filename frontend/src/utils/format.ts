@@ -34,3 +34,55 @@ export function truncateHash(hash?: string | null, length = 16): string {
   if (hash.length <= length) return hash
   return `${hash.slice(0, length)}…`
 }
+
+const BACKEND_ORIGIN = (
+  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
+).replace(/\/api\/v1\/?$/, '')
+
+const MALE_NAME_HINTS = new Set([
+  'ahmed', 'ahmad', 'ali', 'usman', 'omar', 'umar', 'bilal', 'hamza',
+  'zain', 'hassan', 'husnain', 'saad', 'salman', 'tariq', 'imran',
+  'kamran', 'faisal', 'waqas', 'rizwan', 'adnan', 'arslan', 'fahad',
+  'danish', 'rayan', 'zayd', 'asif', 'khalid', 'farhan', 'naveed',
+  'john', 'david', 'michael', 'daniel', 'james', 'robert', 'mark',
+])
+
+export interface DoctorPhotoOptions {
+  avatarUrl?: string | null
+  gender?: string | null
+  fullName?: string | null
+}
+
+export function getDoctorPhoto(
+  doctorId?: number | null,
+  options?: DoctorPhotoOptions
+): string {
+  const custom = (options?.avatarUrl || '').trim()
+  if (custom) {
+    if (custom.startsWith('/uploads/')) {
+      return `${BACKEND_ORIGIN}${custom}`
+    }
+    return custom
+  }
+
+  const g = (options?.gender || '').trim().toLowerCase()
+  if (g === 'male') {
+    return '/images/doctor-2.jpg'
+  }
+  if (g === 'female') {
+    const femaleIdx = (Math.max(1, doctorId ?? 1) % 2) === 0 ? 3 : 1
+    return `/images/doctor-${femaleIdx}.jpg`
+  }
+
+  const nameTokens = (options?.fullName || '')
+    .toLowerCase()
+    .replace(/\bdr\.?\b/g, ' ')
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+  if (nameTokens.some((tok) => MALE_NAME_HINTS.has(tok))) {
+    return '/images/doctor-2.jpg'
+  }
+
+  const idx = ((Math.max(1, doctorId ?? 1) - 1) % 3) + 1
+  return `/images/doctor-${idx}.jpg`
+}

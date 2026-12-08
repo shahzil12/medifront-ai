@@ -2,50 +2,23 @@ import React from 'react'
 
 type BadgeVariant = 'emerald' | 'blue' | 'amber' | 'red' | 'slate'
 
-const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  blue: 'bg-sky-50 text-sky-700 border-sky-200',
-  amber: 'bg-amber-50 text-amber-800 border-amber-200',
-  red: 'bg-rose-50 text-rose-700 border-rose-200',
-  slate: 'bg-slate-100 text-slate-700 border-slate-200',
-}
-
 const DOT_CLASSES: Record<BadgeVariant, string> = {
-  emerald: 'bg-emerald-500',
-  blue: 'bg-sky-500',
-  amber: 'bg-amber-500',
-  red: 'bg-rose-500',
-  slate: 'bg-slate-400',
+  emerald: 'bg-surface/85',
+  blue: 'status-dot-blue',
+  amber: 'status-dot-amber',
+  red: 'bg-surface/85',
+  slate: 'status-dot-slate',
 }
 
 export function inferStatusVariant(status: string): BadgeVariant {
   const s = status.toLowerCase()
-  if (
-    s.includes('confirm') ||
-    s.includes('verified') ||
-    s.includes('indexed') ||
-    s.includes('approved') ||
-    s.includes('complete') ||
-    s.includes('resolved') ||
-    s === 'active'
-  ) {
-    return 'emerald'
-  }
-  if (s.includes('check') || s.includes('scheduled') || s.includes('booked')) {
-    return 'blue'
+  if (s.includes('inactive') || s.includes('archived')) {
+    return 'slate'
   }
   if (
-    s.includes('consult') ||
-    s.includes('late') ||
-    s.includes('standby') ||
-    s.includes('callback') ||
-    s.includes('pending') ||
-    s.includes('awaiting') ||
-    s.includes('open')
-  ) {
-    return 'amber'
-  }
-  if (
+    s.includes('reject') ||
+    s.includes('fail') ||
+    s.includes('declin') ||
     s.includes('cancel') ||
     s.includes('emergency') ||
     s.includes('high-risk') ||
@@ -57,7 +30,48 @@ export function inferStatusVariant(status: string): BadgeVariant {
   ) {
     return 'red'
   }
+  if (
+    s.includes('validat') ||
+    s.includes('pars') ||
+    s.includes('embed') ||
+    s.includes('check') ||
+    s.includes('scheduled') ||
+    s.includes('booked')
+  ) {
+    return 'blue'
+  }
+  if (
+    s.includes('confirm') ||
+    s.includes('verified') ||
+    s.includes('indexed') ||
+    s.includes('approved') ||
+    s.includes('complete') ||
+    s.includes('resolved') ||
+    s === 'active'
+  ) {
+    return 'emerald'
+  }
+  if (
+    s.includes('consult') ||
+    s.includes('late') ||
+    s.includes('standby') ||
+    s.includes('callback') ||
+    s.includes('pending') ||
+    s.includes('awaiting') ||
+    s.includes('open') ||
+    s.includes('upload')
+  ) {
+    return 'amber'
+  }
   return 'slate'
+}
+
+const BADGE_CLASSES: Record<BadgeVariant, string> = {
+  emerald: 'border-status-success bg-status-success text-surface',
+  blue: 'border-line bg-tint text-brand',
+  amber: 'border-status-warning-border bg-status-warning-bg text-status-warning',
+  red: 'border-status-danger bg-status-danger text-surface',
+  slate: 'border-line bg-surface text-muted',
 }
 
 interface StatusBadgeProps {
@@ -76,10 +90,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const resolved = variant ?? inferStatusVariant(label)
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${VARIANT_CLASSES[resolved]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ease-out ${BADGE_CLASSES[resolved]} ${className}`}
     >
       {showDot && (
-        <span className={`h-1.5 w-1.5 rounded-full ${DOT_CLASSES[resolved]}`} />
+        <span
+          aria-hidden="true"
+          className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ease-out ${DOT_CLASSES[resolved]}`}
+        />
       )}
       {label}
     </span>
