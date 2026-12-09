@@ -742,18 +742,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     >
       <div className="space-y-6">
         {liveAlert && (
-          <div className="animate-toast-in flex items-center justify-between gap-3 rounded-[10px] border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger">
+          <div className="animate-toast-in flex items-center justify-between gap-3 rounded-[10px] border border-status-danger bg-status-danger px-4 py-3 text-sm font-medium text-surface">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               <span>
-                <strong className="font-medium">Urgent patient alert: </strong>
+                <strong className="font-semibold">Urgent patient alert: </strong>
                 {liveAlert}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setLiveAlert(null)}
-              className="text-xs font-medium underline underline-offset-2"
+              className="rounded-[6px] px-2 py-1 text-xs font-medium text-surface transition-colors duration-150 hover:bg-surface hover:text-status-danger"
             >
               Dismiss
             </button>
@@ -761,18 +761,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {bannerError && (
-          <div className="animate-notice-in flex items-start gap-2.5 rounded-[6px] border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger">
+          <div className="animate-notice-in flex items-start gap-2.5 rounded-[6px] border border-status-danger bg-status-danger px-4 py-3 text-sm font-medium text-surface">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
             <span>{bannerError}</span>
           </div>
         )}
 
-        {bannerSuccess && (
-          <div className="animate-notice-in flex items-start gap-2.5 rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-3 text-sm text-status-success">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
-            <span>{bannerSuccess}</span>
-          </div>
-        )}
+        {bannerSuccess && (() => {
+          const isRemoval = /\b(cancel(?:led)?|archiv(?:ed)?|delet(?:ed)?|remov(?:ed)?)\b/i.test(bannerSuccess)
+          return (
+            <div
+              className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium text-surface ${
+                isRemoval
+                  ? 'border-status-danger bg-status-danger'
+                  : 'border-status-success bg-status-success'
+              }`}
+            >
+              {isRemoval ? (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+              )}
+              <span>{bannerSuccess}</span>
+            </div>
+          )
+        })()}
 
         {activeTab === 'overview' && (
           <OverviewTab

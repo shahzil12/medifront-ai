@@ -1,7 +1,8 @@
 import React from 'react'
 import { ShieldCheck, ToggleLeft, ToggleRight, UserPlus, X } from 'lucide-react'
-import { getDoctorPhoto } from '../../utils/format'
+import { getDoctorPhoto, handleDoctorPhotoError } from '../../utils/format'
 import type { AdminDoctorItem, AdminStaffItem } from '../../types'
+import { SelectMenu } from '../SelectMenu'
 import { StatusBadge } from '../StatusBadge'
 
 interface DoctorsTabProps {
@@ -92,7 +93,7 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
             onClick={onToggleShowAddDoctor}
             className={
               showAddDoctor
-                ? 'btn-secondary !px-3 !py-1.5 text-xs'
+                ? 'btn-danger-hover !px-3 !py-1.5 text-xs'
                 : 'btn-primary !px-3 !py-1.5 text-xs'
             }
           >
@@ -236,7 +237,7 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                 <label className="clinical-label">
                   Gender <span className="text-status-danger">*</span>
                 </label>
-                <select
+                <SelectMenu
                   required
                   value={newDoctorForm.gender}
                   onChange={(e) =>
@@ -251,7 +252,7 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
-                </select>
+                </SelectMenu>
               </div>
             </div>
 
@@ -335,6 +336,12 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                             fullName: doc.full_name,
                           })}
                           alt={doc.full_name}
+                          onError={(e) =>
+                            handleDoctorPhotoError(e, doc.doctor_id ?? idx + 1, {
+                              gender: doc.gender,
+                              fullName: doc.full_name,
+                            })
+                          }
                           className="h-9 w-9 shrink-0 rounded-full border border-line object-cover object-top"
                         />
                         <div>
@@ -420,7 +427,7 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
             onClick={onToggleShowAddStaff}
             className={
               showAddStaff
-                ? 'btn-secondary !px-3 !py-1.5 text-xs'
+                ? 'btn-danger-hover !px-3 !py-1.5 text-xs'
                 : 'btn-primary !px-3 !py-1.5 text-xs'
             }
           >
@@ -516,7 +523,7 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
               </div>
               <div>
                 <label className="clinical-label">Gender</label>
-                <select
+                <SelectMenu
                   value={newStaffForm.gender}
                   onChange={(e) =>
                     onNewStaffFormChange({
@@ -530,7 +537,7 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                   <option value="Female">Female</option>
                   <option value="Male">Male</option>
                   <option value="Other">Other</option>
-                </select>
+                </SelectMenu>
               </div>
             </div>
             <div className="flex justify-end">

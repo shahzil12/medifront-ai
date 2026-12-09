@@ -14,10 +14,8 @@ import {
   HeartPulse,
   Pencil,
   PhoneForwarded,
-  Plus,
   ShieldAlert,
   Stethoscope,
-  Trash2,
   User as UserIcon,
   XCircle,
 } from 'lucide-react'
@@ -35,7 +33,14 @@ import { AppShell, type NavItem } from '../components/AppShell'
 import { MyProfilePanel } from '../components/MyProfilePanel'
 import { PortalHeroBanner } from '../components/PortalHeroBanner'
 import { CountUpNumber } from '../components/Reveal'
+import { SelectMenu } from '../components/SelectMenu'
 import { StatusBadge } from '../components/StatusBadge'
+import {
+  TimetableSetupModal,
+  WeeklySlotTimetable,
+  countDaySlots,
+  type TimetableDayDraft,
+} from '../components/doctor/WeeklySlotTimetable'
 import type {
   CreateEHRPayload,
   DoctorTodayDashboard,
@@ -46,7 +51,7 @@ import type {
   User,
   WorkingHourRule,
 } from '../types'
-import { formatDateTime, formatSlotTime, getDoctorPhoto } from '../utils/format'
+import { formatDateTime, formatSlotTime, getDoctorPhoto, handleDoctorPhotoError } from '../utils/format'
 
 interface DoctorCommandCenterProps {
   user: User
@@ -146,6 +151,9 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
   const [whSlotMinutes, setWhSlotMinutes] = useState(30)
   const [savingWh, setSavingWh] = useState(false)
   const [deletingWhId, setDeletingWhId] = useState<number | null>(null)
+  const [timetableModalOpen, setTimetableModalOpen] = useState(false)
+  const [timetableDrafts, setTimetableDrafts] = useState<TimetableDayDraft[]>([])
+  const [savingTimetable, setSavingTimetable] = useState(false)
 
   // EHR state
   const [selectedPatientId, setSelectedPatientId] = useState<number | ''>('')
@@ -503,15 +511,112 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
     }
   }
 
-  const openAddWorkingHour = () => {
-    setEditingWh(null)
-    const existingDays = new Set(workingHours.map((w) => w.weekday))
-    const missingWeekdays = [0, 1, 2, 3, 4, 5].filter((d) => !existingDays.has(d))
-    setWhSelectedDays(missingWeekdays.length > 0 ? missingWeekdays : [0])
-    setWhStartTime('09:00')
-    setWhEndTime('17:00')
-    setWhSlotMinutes(30)
-    setWhModalOpen(true)
+  const openTimetableEditor = (focusDay?: number) => {
+    const drafts: TimetableDayDraft[] = [0, 1, 2, 3, 4, 5, 6].map((day) => {
+      const primary = workingHours.find((w) => w.weekday === day)
+      const isFocused = focusDay !== undefined && focusDay === day
+      return {
+        day,
+        enabled: isFocused
+          ? true
+          : workingHours.length === 0
+            ? day <= 4
+            : Boolean(primary),
+        start_time: primary?.start_time ?? '09:00',
+        end_time: primary?.end_time ?? '17:00',
+        slot_minutes: primary?.slot_minutes ?? 30,
+        existingId: primary?.id ?? null,
+      }
+    })
+    setTimetableDrafts(drafts)
+    setTimetableModalOpen(true)
+  }
+
+  const handleSaveTimetable = async (e: React.FormEvent) => {
+    e.preventDefault()
+    for (const row of timetableDrafts) {
+      if (row.enabled && countDaySlots(row.start_time, row.end_time, row.slot_minutes) <= 0) {
+        setBannerError(
+          `Invalid time range for ${WEEKDAY_NAMES[row.day]}: End time must be after start time.`
+        )
+        return
+      }
+    }
+
+    setSavingTimetable(true)
+    setBannerError(null)
+    setBannerSuccess(null)
+    try {
+      let addedDays = 0
+      let updatedDays = 0
+      let removedDays = 0
+
+      // Group newly enabled days by identical (start_time, end_time, slot_minutes)
+      const newGroups = new Map<
+        string,
+        { weekdays: number[]; start_time: string; end_time: string; slot_minutes: number }
+      >()
+
+      for (const row of timetableDrafts) {
+        if (row.enabled && !row.existingId) {
+          const key = `${row.start_time}|${row.end_time}|${row.slot_minutes}`
+          const existing = newGroups.get(key)
+          if (existing) {
+            existing.weekdays.push(row.day)
+          } else {
+            newGroups.set(key, {
+              weekdays: [row.day],
+              start_time: row.start_time,
+              end_time: row.end_time,
+              slot_minutes: row.slot_minutes,
+            })
+          }
+          addedDays += 1
+        } else if (row.enabled && row.existingId) {
+          const orig = workingHours.find((w) => w.id === row.existingId)
+          if (
+            orig &&
+            (orig.start_time !== row.start_time ||
+              orig.end_time !== row.end_time ||
+              (orig.slot_minutes || 30) !== row.slot_minutes)
+          ) {
+            await schedulingApi.updateDoctorWorkingHour(row.existingId, {
+              weekday: row.day,
+              start_time: row.start_time,
+              end_time: row.end_time,
+              slot_minutes: row.slot_minutes,
+            })
+            updatedDays += 1
+          }
+        } else if (!row.enabled && row.existingId) {
+          const dayRules = workingHours.filter((w) => w.weekday === row.day)
+          for (const rule of dayRules) {
+            await schedulingApi.deleteDoctorWorkingHour(rule.id)
+          }
+          removedDays += 1
+        }
+      }
+
+      for (const grp of newGroups.values()) {
+        await schedulingApi.addDoctorWorkingHours(grp)
+      }
+
+      setTimetableModalOpen(false)
+      if (addedDays === 0 && updatedDays === 0 && removedDays > 0) {
+        setBannerSuccess(`Removed ${removedDays} day(s) from consultation timetable.`)
+      } else if (addedDays + updatedDays + removedDays > 0) {
+        setBannerSuccess('Consultation timetable schedule saved and updated.')
+      } else {
+        setBannerSuccess('No schedule changes detected.')
+      }
+      await loadAll()
+    } catch (err) {
+      setBannerError(
+        extractErrorMessage(err, 'Failed to save consultation timetable schedule.')
+      )
+    } finally {
+      setSavingTimetable(false)
+    }
   }
 
   const openEditWorkingHour = (wh: WorkingHourRule) => {
@@ -685,6 +790,12 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
               fullName: profileUser.full_name,
             })}
             avatarAlt={profileUser.full_name}
+            onAvatarError={(e) =>
+              handleDoctorPhotoError(e, profileUser.doctor_id, {
+                gender: profileUser.gender,
+                fullName: profileUser.full_name,
+              })
+            }
             badge="Physician Workspace · PMC Verified"
             title={profileUser.full_name}
             subtitle={`${dashboard.total_today} visits today · ${dashboard.completed} completed · ${dashboard.left ?? Math.max(0, dashboard.total_today - dashboard.completed)} left · ${openEscalations.length} open callbacks`}
@@ -734,7 +845,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
       )}
 
       {liveAlert && (
-        <div className="animate-toast-in mb-5 flex items-center justify-between gap-3 rounded-[10px] border border-status-danger-border bg-status-danger-bg px-5 py-3.5 text-sm text-status-danger">
+        <div className="animate-toast-in mb-5 flex items-center justify-between gap-3 rounded-[10px] border border-status-danger bg-status-danger px-5 py-3.5 text-sm font-medium text-surface">
           <div className="flex items-center gap-3">
             <ShieldAlert className="h-5 w-5 shrink-0" strokeWidth={1.5} />
             <div>
@@ -745,7 +856,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
           <button
             type="button"
             onClick={() => setLiveAlert(null)}
-            className="text-xs font-medium underline underline-offset-2"
+            className="rounded-[6px] px-2 py-1 text-xs font-medium text-surface transition-colors duration-150 hover:bg-surface hover:text-status-danger"
           >
             Dismiss
           </button>
@@ -753,18 +864,31 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
       )}
 
       {bannerError && (
-        <div className="animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger">
+        <div className="animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border border-status-danger bg-status-danger px-4 py-3 text-sm font-medium text-surface">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
           <span>{bannerError}</span>
         </div>
       )}
 
-      {bannerSuccess && (
-        <div className="animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-3 text-sm text-status-success">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
-          <span>{bannerSuccess}</span>
-        </div>
-      )}
+      {bannerSuccess && (() => {
+        const isRemoval = /\b(cancel(?:led)?|archiv(?:ed)?|delet(?:ed)?|remov(?:ed)?)\b/i.test(bannerSuccess)
+        return (
+          <div
+            className={`animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium text-surface ${
+              isRemoval
+                ? 'border-status-danger bg-status-danger'
+                : 'border-status-success bg-status-success'
+            }`}
+          >
+            {isRemoval ? (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+            ) : (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+            )}
+            <span>{bannerSuccess}</span>
+          </div>
+        )
+      })()}
 
       {/* Daily KPI Cards (shown only in Today's Queue) */}
       {activeTab === 'queue' && (
@@ -937,7 +1061,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleStatusUpdate(apptId, 'Cancelled')}
-                          className="btn-secondary !px-2.5 !py-1.5 text-xs"
+                          className="btn-danger-hover !px-2.5 !py-1.5 text-xs"
                         >
                           <XCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
                           Cancel
@@ -1018,7 +1142,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
               placeholder="Search patient name, MRN, or reason..."
               className="clinical-input !py-2 text-xs sm:max-w-xs"
             />
-            <select
+            <SelectMenu
               value={upcomingStatusFilter}
               onChange={(e) => setUpcomingStatusFilter(e.target.value)}
               aria-label="Filter upcoming appointments by status"
@@ -1028,7 +1152,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
               <option value="Pending">Pending</option>
               <option value="Confirmed">Confirmed</option>
               <option value="Cancelled">Cancelled</option>
-            </select>
+            </SelectMenu>
           </div>
 
           {filteredUpcomingAppointments.length === 0 ? (
@@ -1119,101 +1243,15 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
         </div>
       )}
 
-      {/* TAB 1B: DOCTOR SELF-SERVICE SLOT AVAILABILITY */}
+      {/* TAB 1B: DOCTOR SELF-SERVICE SLOT AVAILABILITY TIMETABLE */}
       {activeTab === 'slots' && (
-        <div className="clinical-card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
-            <div>
-              <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
-                Weekly Slot Availability
-              </h2>
-              <p className="text-xs text-muted">
-                Add, edit, or delete your consultation days, shift hours, and slot durations
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={openAddWorkingHour}
-              className="btn-primary !px-3.5 !py-2 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-              Add Slot Hours
-            </button>
-          </div>
-
-          {workingHours.length === 0 ? (
-            <div className="p-10 text-center">
-              <CalendarClock className="mx-auto h-7 w-7 text-muted-icon" strokeWidth={1.5} />
-              <h3 className="mt-3 text-sm font-semibold text-ink">
-                No Consultation Slots Configured Yet
-              </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs text-muted">
-                Patients cannot book appointments with you until you add at least one consultation schedule below.
-              </p>
-              <button
-                type="button"
-                onClick={openAddWorkingHour}
-                className="btn-primary mt-4 text-xs"
-              >
-                <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Add Your First Slot Schedule
-              </button>
-            </div>
-          ) : (
-            <div className="divide-y divide-line">
-              {workingHours.map((wh) => {
-                const slotCount = countGeneratedSlots(
-                  wh.start_time,
-                  wh.end_time,
-                  wh.slot_minutes || 30
-                )
-                return (
-                  <div
-                    key={wh.id}
-                    className="flex flex-col gap-3 px-6 py-4 transition-colors duration-150 hover:bg-tint-soft sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center rounded-full border border-line bg-tint px-2.5 py-0.5 text-xs font-medium text-brand">
-                          {WEEKDAY_NAMES[wh.weekday] ?? `Day ${wh.weekday}`}
-                        </span>
-                        <span className="text-sm font-semibold text-ink">
-                          {formatTime12h(wh.start_time)} &ndash;{' '}
-                          {formatTime12h(wh.end_time)}
-                        </span>
-                      </div>
-                      <div className="text-xs text-muted">
-                        Slot Duration: <span className="font-medium text-ink">{wh.slot_minutes || 30} min</span>
-                        {' · '}
-                        Generates <span className="font-medium text-ink">{slotCount}</span> bookable slots per day
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditWorkingHour(wh)}
-                        className="btn-secondary !px-3 !py-1.5 text-xs"
-                      >
-                        <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingWhId === wh.id}
-                        onClick={() => handleDeleteWorkingHour(wh)}
-                        className="btn-secondary !px-3 !py-1.5 text-xs"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        {deletingWhId === wh.id ? 'Removing...' : 'Delete'}
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        <WeeklySlotTimetable
+          workingHours={workingHours}
+          deletingWhId={deletingWhId}
+          onOpenTimetableEditor={openTimetableEditor}
+          onEditSingleRule={openEditWorkingHour}
+          onDeleteRule={handleDeleteWorkingHour}
+        />
       )}
 
       {/* TAB 2: VERIFIED EHR EDITOR */}
@@ -1868,7 +1906,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
-                className="text-xs font-medium text-muted hover:text-ink"
+                className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-status-danger hover:text-surface"
               >
                 Close
               </button>
@@ -1898,7 +1936,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <label className="clinical-label">
                   Status <span className="text-status-danger">*</span>
                 </label>
-                <select
+                <SelectMenu
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value)}
                   className="clinical-input"
@@ -1906,7 +1944,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                   <option value="Pending">Pending</option>
                   <option value="Confirmed">Confirmed</option>
                   <option value="Cancelled">Cancelled</option>
-                </select>
+                </SelectMenu>
               </div>
 
               <div>
@@ -1939,7 +1977,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditTarget(null)}
-                  className="btn-secondary"
+                  className="btn-danger-hover"
                 >
                   Cancel
                 </button>
@@ -1970,7 +2008,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
               <button
                 type="button"
                 onClick={() => setResolveTarget(null)}
-                className="text-xs font-medium text-muted hover:text-ink"
+                className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-status-danger hover:text-surface"
               >
                 Close
               </button>
@@ -1990,7 +2028,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <label className="clinical-label">
                   Resolution Action
                 </label>
-                <select
+                <SelectMenu
                   value={resolveAction}
                   onChange={(e) =>
                     setResolveAction(e.target.value as 'cancel' | 'move')
@@ -1999,7 +2037,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 >
                   <option value="move">Move to New Slot</option>
                   <option value="cancel">Cancel Appointment</option>
-                </select>
+                </SelectMenu>
               </div>
 
               {resolveAction === 'move' && (
@@ -2035,7 +2073,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <button
                   type="button"
                   onClick={() => setResolveTarget(null)}
-                  className="btn-secondary"
+                  className="btn-danger-hover"
                 >
                   Cancel
                 </button>
@@ -2096,7 +2134,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewingGuideline(null)}
-                  className="btn-secondary !px-2.5 !py-1 text-xs shrink-0"
+                  className="btn-danger-hover !px-2.5 !py-1 text-xs shrink-0"
                 >
                   Close
                 </button>
@@ -2120,7 +2158,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                   <button
                     type="button"
                     onClick={() => setViewingGuideline(null)}
-                    className="btn-secondary !px-4 !py-2 text-xs"
+                    className="btn-danger-hover !px-4 !py-2 text-xs"
                   >
                     Close
                   </button>
@@ -2164,7 +2202,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
               <button
                 type="button"
                 onClick={() => setWhModalOpen(false)}
-                className="text-xs font-medium text-muted hover:text-ink"
+                className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-status-danger hover:text-surface"
               >
                 Close
               </button>
@@ -2248,7 +2286,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <label className="clinical-label">
                   Slot Duration <span className="text-status-danger">*</span>
                 </label>
-                <select
+                <SelectMenu
                   value={whSlotMinutes}
                   onChange={(e) => setWhSlotMinutes(Number(e.target.value))}
                   className="clinical-input"
@@ -2258,7 +2296,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                   <option value={30}>30 minutes per slot</option>
                   <option value={45}>45 minutes per slot</option>
                   <option value={60}>60 minutes per slot</option>
-                </select>
+                </SelectMenu>
                 <p className="mt-1.5 text-xs text-muted">
                   Preview:{' '}
                   <span className="font-semibold text-brand">
@@ -2272,7 +2310,7 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
                 <button
                   type="button"
                   onClick={() => setWhModalOpen(false)}
-                  className="btn-secondary"
+                  className="btn-danger-hover"
                 >
                   Cancel
                 </button>
@@ -2292,6 +2330,15 @@ export const DoctorCommandCenter: React.FC<DoctorCommandCenterProps> = ({
           </div>
         </div>
       )}
+
+      <TimetableSetupModal
+        open={timetableModalOpen}
+        drafts={timetableDrafts}
+        saving={savingTimetable}
+        onClose={() => setTimetableModalOpen(false)}
+        onChangeDrafts={setTimetableDrafts}
+        onSave={handleSaveTimetable}
+      />
     </AppShell>
   )
 }

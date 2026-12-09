@@ -683,6 +683,13 @@ def _run_knowledge_pipeline(db: Session, doc: KnowledgeDoc, simulate_failure: bo
         raise
 
 
+def _requires_doctor_approval(category: str, actor_role: str) -> bool:
+    role = (actor_role or "").strip().lower()
+    if role == "doctor":
+        return False
+    return role == "staff" or (category or "").strip().lower() == "doctor care-guideline"
+
+
 def ingest_knowledge_text(
     db: Session,
     title: str,
@@ -693,7 +700,7 @@ def ingest_knowledge_text(
     doctor_id: int | None = None,
     simulate_failure: bool = False,
 ) -> KnowledgeDoc:
-    needs_doctor_approval = category.strip().lower() == "doctor care-guideline" and actor_role != "doctor"
+    needs_doctor_approval = _requires_doctor_approval(category, actor_role)
     doc = KnowledgeDoc(
         title=title.strip(),
         category=category.strip() or "Clinic FAQ",
@@ -720,7 +727,7 @@ async def ingest_knowledge_upload(
     doctor_id: int | None = None,
     simulate_failure: bool = False,
 ) -> KnowledgeDoc:
-    needs_doctor_approval = category.strip().lower() == "doctor care-guideline" and actor_role != "doctor"
+    needs_doctor_approval = _requires_doctor_approval(category, actor_role)
     stored_path: str | None = None
     extracted_text = (content or "").strip()
     doc_title = (title or "").strip()
@@ -787,7 +794,7 @@ def update_knowledge_document(
     if specialty_id is not None:
         doc.specialty_id = specialty_id if specialty_id > 0 else None
 
-    if doc.category.strip().lower() == "doctor care-guideline" and actor_role != "doctor":
+    if _requires_doctor_approval(doc.category, actor_role):
         doc.is_approved = False
 
     # Atomically replace derived chunks & vectors

@@ -112,6 +112,20 @@
       opacity var(--dur-hover) var(--ease-hover);
   }
 
+  .btn-danger-hover {
+    @apply inline-flex items-center justify-center gap-2 rounded-[6px] border border-brand bg-surface px-4 py-2 text-sm font-medium text-brand hover:border-status-danger hover:bg-status-danger hover:text-surface disabled:cursor-not-allowed disabled:opacity-50;
+    transition:
+      background-color var(--dur-hover) var(--ease-hover),
+      border-color var(--dur-hover) var(--ease-hover),
+      color var(--dur-hover) var(--ease-hover),
+      transform var(--dur-hover) var(--ease-hover),
+      opacity var(--dur-hover) var(--ease-hover);
+  }
+
+  .btn-danger-hover:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
   .btn-brand {
     @apply btn-primary;
   }

@@ -53,18 +53,10 @@ export interface DoctorPhotoOptions {
   fullName?: string | null
 }
 
-export function getDoctorPhoto(
+export function getFallbackDoctorPhoto(
   doctorId?: number | null,
-  options?: DoctorPhotoOptions
+  options?: Pick<DoctorPhotoOptions, 'gender' | 'fullName'>
 ): string {
-  const custom = (options?.avatarUrl || '').trim()
-  if (custom) {
-    if (custom.startsWith('/uploads/')) {
-      return `${BACKEND_ORIGIN}${custom}`
-    }
-    return custom
-  }
-
   const g = (options?.gender || '').trim().toLowerCase()
   if (g === 'male') {
     return '/images/doctor-2.jpg'
@@ -85,4 +77,30 @@ export function getDoctorPhoto(
 
   const idx = ((Math.max(1, doctorId ?? 1) - 1) % 3) + 1
   return `/images/doctor-${idx}.jpg`
+}
+
+export function getDoctorPhoto(
+  doctorId?: number | null,
+  options?: DoctorPhotoOptions
+): string {
+  const custom = (options?.avatarUrl || '').trim()
+  if (custom) {
+    if (custom.startsWith('/uploads/')) {
+      return `${BACKEND_ORIGIN}${custom}`
+    }
+    return custom
+  }
+
+  return getFallbackDoctorPhoto(doctorId, options)
+}
+
+export function handleDoctorPhotoError(
+  event: { currentTarget: HTMLImageElement },
+  doctorId?: number | null,
+  options?: Pick<DoctorPhotoOptions, 'gender' | 'fullName'>
+): void {
+  const img = event.currentTarget
+  if (img.dataset.fallbackApplied === '1') return
+  img.dataset.fallbackApplied = '1'
+  img.src = getFallbackDoctorPhoto(doctorId, options)
 }

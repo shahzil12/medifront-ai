@@ -29,8 +29,9 @@ import {
   schedulingApi,
 } from '../api/client'
 import { Reveal } from '../components/Reveal'
+import { SelectMenu } from '../components/SelectMenu'
 import type { DoctorSummary, RegisterPayload, User } from '../types'
-import { getDoctorPhoto } from '../utils/format'
+import { getDoctorPhoto, handleDoctorPhotoError } from '../utils/format'
 
 interface LoginPageProps {
   onAuthenticated: (user: User) => void
@@ -797,6 +798,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                           fullName: doc.full_name,
                         })}
                         alt={doc.full_name}
+                        onError={(e) =>
+                          handleDoctorPhotoError(e, doc.doctor_id ?? idx + 1, {
+                            gender: doc.gender,
+                            fullName: doc.full_name,
+                          })
+                        }
                         className="h-16 w-16 shrink-0 rounded-full border border-line object-cover object-top"
                       />
                       <div>
@@ -949,14 +956,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
               </div>
 
               {error && (
-                <div className="animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger">
+                <div className="animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border border-status-danger bg-status-danger px-4 py-3 text-sm font-medium text-surface">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                   <span>{error}</span>
                 </div>
               )}
 
               {successMsg && (
-                <div className="animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-3 text-sm text-status-success">
+                <div className="animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border border-status-success bg-status-success px-4 py-3 text-sm font-medium text-surface">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                   <span>{successMsg}</span>
                 </div>
@@ -1189,7 +1196,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                       <label className="clinical-label">
                         Gender
                       </label>
-                      <select
+                      <SelectMenu
                         value={regForm.gender}
                         onChange={(e) =>
                           setRegForm({ ...regForm, gender: e.target.value })
@@ -1200,7 +1207,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
                         <option value="Female">Female</option>
                         <option value="Male">Male</option>
                         <option value="Other">Other</option>
-                      </select>
+                      </SelectMenu>
                     </div>
                   </div>
 

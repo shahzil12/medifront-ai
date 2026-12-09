@@ -124,7 +124,7 @@ export const CallbacksTab: React.FC<CallbacksTabProps> = ({
                 onEscSearchChange('')
                 onEscStatusFilterChange('all')
               }}
-              className="btn-secondary !px-3 !py-2 text-xs"
+              className="btn-danger-hover !px-3 !py-2 text-xs"
             >
               <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               Clear
