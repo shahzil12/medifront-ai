@@ -1,0 +1,25 @@
+﻿{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "services": [
+    {
+      "name": "frontend",
+      "src": "frontend",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist"
+      },
+      "routes": [
+        { "src": "/(.*)", "dest": "/index.html" }
+      ]
+    },
+    {
+      "name": "backend",
+      "src": "backend/app/main.py",
+      "use": "@vercel/python",
+      "routes": [
+        { "src": "/api/(.*)", "dest": "backend/app/main.py" }
+      ]
+    }
+  ]
+}
