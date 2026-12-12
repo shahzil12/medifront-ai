@@ -29,6 +29,7 @@ import { AppShell, type NavItem } from '../components/AppShell'
 import { MyProfilePanel } from '../components/MyProfilePanel'
 import { PortalHeroBanner } from '../components/PortalHeroBanner'
 import { CountUpNumber } from '../components/Reveal'
+import { SelectMenu } from '../components/SelectMenu'
 import { StatusBadge } from '../components/StatusBadge'
 import type {
   CreateVitalsPayload,
@@ -90,7 +91,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
   const [specialties, setSpecialties] = useState<SpecialtyItem[]>([])
   const [kbForm, setKbForm] = useState({
     title: '',
-    category: 'Clinic FAQ',
+    category: 'Doctor Care-Guideline',
     specialty_id: '' as number | '',
     content: '',
   })
@@ -333,7 +334,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
       }
       setKbForm({
         title: '',
-        category: 'Clinic FAQ',
+        category: 'Doctor Care-Guideline',
         specialty_id: '',
         content: '',
       })
@@ -428,40 +429,8 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
       pageTitle="Medical Staff Portal"
       pageSubtitle="Patient vitals intake, clinic appointments overview, callback resolution, and knowledge operations"
     >
-      <PortalHeroBanner
-        imageSrc="/images/hero-stethoscope.jpg"
-        imageAlt="MediFront Clinical Stethoscope"
-        badge="Medical Staff · Triage & Reception"
-        title={`Welcome, ${profileUser.full_name}`}
-        subtitle={`${appointments.length} total appointments · ${pendingCount} awaiting doctor confirmation · ${openEscalations.length} open callbacks`}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {activeTab !== 'vitals' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('vitals')}
-                className="btn-primary border border-white/35 !px-4 !py-2 text-xs"
-              >
-                <HeartPulse className="h-4 w-4" strokeWidth={1.5} />
-                Add Patient Vitals
-              </button>
-            )}
-            {activeTab !== 'appointments' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('appointments')}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-brand bg-surface px-4 py-2 text-xs font-semibold text-brand transition-colors duration-150 hover:bg-tint active:scale-[0.98]"
-              >
-                <Calendar className="h-4 w-4" strokeWidth={1.5} />
-                View Appointments
-              </button>
-            )}
-          </div>
-        }
-      />
-
       {liveAlert && (
-        <div className="animate-toast-in mb-5 flex items-center justify-between gap-3 rounded-[10px] border border-status-danger-border bg-status-danger-bg px-5 py-3.5 text-sm text-status-danger">
+        <div className="animate-toast-in mb-5 flex items-center justify-between gap-3 rounded-[10px] border border-status-danger bg-status-danger px-5 py-3.5 text-sm font-medium text-surface">
           <div className="flex items-center gap-3">
             <ShieldAlert className="h-5 w-5 shrink-0" strokeWidth={1.5} />
             <div>
@@ -472,7 +441,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
           <button
             type="button"
             onClick={() => setLiveAlert(null)}
-            className="text-xs font-medium underline underline-offset-2"
+            className="rounded-[6px] px-2 py-1 text-xs font-medium text-surface transition-colors duration-150 hover:bg-surface hover:text-status-danger"
           >
             Dismiss
           </button>
@@ -480,69 +449,111 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
       )}
 
       {bannerError && (
-        <div className="animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger">
+        <div className="animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border border-status-danger bg-status-danger px-4 py-3 text-sm font-medium text-surface">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
           <span>{bannerError}</span>
         </div>
       )}
 
-      {bannerSuccess && (
-        <div className="animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-3 text-sm text-status-success">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
-          <span>{bannerSuccess}</span>
-        </div>
-      )}
+      {bannerSuccess && (() => {
+        const isRemoval = /\b(cancel(?:led)?|archiv(?:ed)?|delet(?:ed)?|remov(?:ed)?)\b/i.test(bannerSuccess)
+        return (
+          <div
+            className={`animate-notice-in mb-5 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium text-surface ${
+              isRemoval
+                ? 'border-status-danger bg-status-danger'
+                : 'border-status-success bg-status-success'
+            }`}
+          >
+            {isRemoval ? (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+            ) : (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+            )}
+            <span>{bannerSuccess}</span>
+          </div>
+        )
+      })()}
 
-      {/* KPI Strip */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>All Appointments</span>
-            <Calendar className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
-          </div>
-          <div className="mt-2 text-2xl font-semibold text-ink">
-            <CountUpNumber value={appointments.length} />
-          </div>
-          <div className="mt-1 text-xs text-muted">Across clinic physicians</div>
-        </div>
-
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Pending Confirmation</span>
-            <ClipboardCheck className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
-          </div>
-          <div className="mt-2 text-2xl font-semibold text-status-warning">
-            <CountUpNumber value={pendingCount} />
-          </div>
-          <div className="mt-1 text-xs text-muted">Awaiting doctor approval</div>
-        </div>
-
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Confirmed Visits</span>
-            <Stethoscope className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
-          </div>
-          <div className="mt-2 text-2xl font-semibold text-brand">
-            <CountUpNumber value={confirmedCount} />
-          </div>
-          <div className="mt-1 text-xs text-muted">Approved by physician</div>
-        </div>
-
-        <div className="clinical-card p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Open Callbacks</span>
-            <PhoneForwarded className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
-          </div>
-          <div className="mt-2 text-2xl font-semibold text-ink">
-            <CountUpNumber value={openEscalations.length} />
-          </div>
-          <div className="mt-1 text-xs text-muted">Staff triage queue</div>
-        </div>
-      </div>
-
-      {/* TAB 1: APPOINTMENTS OVERVIEW */}
+      {/* TAB 1: APPOINTMENTS OVERVIEW (Welcome banner & overview cards belong only here) */}
       {activeTab === 'appointments' && (
-        <div className="clinical-card overflow-hidden">
+        <div className="space-y-6">
+          <PortalHeroBanner
+            imageSrc="/images/hero-stethoscope.jpg"
+            imageAlt="MediFront Clinical Stethoscope"
+            badge="Medical Staff · Triage & Reception"
+            title={`Welcome, ${profileUser.full_name}`}
+            subtitle={`${appointments.length} total appointments · ${pendingCount} awaiting doctor confirmation · ${openEscalations.length} open callbacks`}
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('vitals')}
+                  className="btn-primary border border-white/35 !px-4 !py-2 text-xs"
+                >
+                  <HeartPulse className="h-4 w-4" strokeWidth={1.5} />
+                  Add Patient Vitals
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('escalations')}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-brand bg-surface px-4 py-2 text-xs font-semibold text-brand transition-colors duration-150 hover:bg-tint active:scale-[0.98]"
+                >
+                  <PhoneForwarded className="h-4 w-4" strokeWidth={1.5} />
+                  Callbacks &amp; Alerts
+                </button>
+              </div>
+            }
+          />
+
+          {/* KPI Strip */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>All Appointments</span>
+                <Calendar className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-ink">
+                <CountUpNumber value={appointments.length} />
+              </div>
+              <div className="mt-1 text-xs text-muted">Across clinic physicians</div>
+            </div>
+
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Pending Confirmation</span>
+                <ClipboardCheck className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-status-warning">
+                <CountUpNumber value={pendingCount} />
+              </div>
+              <div className="mt-1 text-xs text-muted">Awaiting doctor approval</div>
+            </div>
+
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Confirmed Visits</span>
+                <Stethoscope className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-brand">
+                <CountUpNumber value={confirmedCount} />
+              </div>
+              <div className="mt-1 text-xs text-muted">Approved by physician</div>
+            </div>
+
+            <div className="clinical-card p-5">
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>Open Callbacks</span>
+                <PhoneForwarded className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-ink">
+                <CountUpNumber value={openEscalations.length} />
+              </div>
+              <div className="mt-1 text-xs text-muted">Staff triage queue</div>
+            </div>
+          </div>
+
+          <div className="clinical-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
             <div>
               <h2 className="text-base font-semibold tracking-[-0.02em] text-brand">
@@ -566,7 +577,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
               placeholder="Search patient, MRN, doctor, or reason..."
               className="clinical-input !py-2 text-xs sm:max-w-xs"
             />
-            <select
+            <SelectMenu
               value={apptStatusFilter}
               onChange={(e) => setApptStatusFilter(e.target.value)}
               aria-label="Filter appointments by status"
@@ -576,7 +587,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
               <option value="Pending">Pending</option>
               <option value="Confirmed">Confirmed</option>
               <option value="Cancelled">Cancelled</option>
-            </select>
+            </SelectMenu>
           </div>
 
           {filteredAppointments.length === 0 ? (
@@ -641,6 +652,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
 
@@ -662,7 +674,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
               <label className="clinical-label">
                 Patient <span className="text-status-danger">*</span>
               </label>
-              <select
+              <SelectMenu
                 value={selectedPatientId}
                 onChange={(e) => {
                   const pid = e.target.value ? Number(e.target.value) : ''
@@ -677,7 +689,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                     {p.full_name} ({p.mrn})
                   </option>
                 ))}
-              </select>
+              </SelectMenu>
             </div>
 
             {selectedPatient && (
@@ -762,7 +774,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                 <label className="clinical-label">
                   Link to Appointment (Optional)
                 </label>
-                <select
+                <SelectMenu
                   value={selectedAppointmentId}
                   onChange={(e) =>
                     setSelectedAppointmentId(
@@ -778,7 +790,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                       #{a.appointment_id} · {formatDateTime(a.slot_start)} · {a.doctor_name} ({a.status})
                     </option>
                   ))}
-                </select>
+                </SelectMenu>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
@@ -1046,7 +1058,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
               </h2>
             </div>
             <p className="mb-4 text-xs text-muted">
-              Upload <span className="font-semibold">.pdf, .docx, .txt</span> or paste clinic FAQs &amp; policies. Doctor Care-Guidelines await physician approval.
+              Upload <span className="font-semibold">.pdf, .docx, .txt</span> or paste clinic FAQs, policies, or care guidelines. All staff-submitted documents await physician approval.
             </p>
 
             <form onSubmit={handleCreateKnowledge} className="space-y-4">
@@ -1067,7 +1079,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                           e.preventDefault()
                           setKbFile(null)
                         }}
-                        className="text-xs font-medium text-status-danger hover:underline"
+                        className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-status-danger transition-colors duration-150 hover:bg-status-danger hover:text-surface"
                       >
                         Clear
                       </button>
@@ -1110,7 +1122,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                   <label className="clinical-label">
                     Category <span className="text-status-danger">*</span>
                   </label>
-                  <select
+                  <SelectMenu
                     value={kbForm.category}
                     onChange={(e) =>
                       setKbForm({ ...kbForm, category: e.target.value })
@@ -1126,14 +1138,14 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                       Doctor Care-Guideline
                     </option>
                     <option value="Clinic Policy">Clinic Policy</option>
-                  </select>
+                  </SelectMenu>
                 </div>
 
                 <div>
                   <label className="clinical-label">
                     Specialty Scope
                   </label>
-                  <select
+                  <SelectMenu
                     value={kbForm.specialty_id}
                     onChange={(e) =>
                       setKbForm({
@@ -1149,7 +1161,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </SelectMenu>
                 </div>
               </div>
 
@@ -1196,7 +1208,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                   <button
                     type="button"
                     onClick={() => setEditingDoc(null)}
-                    className="text-muted hover:text-ink"
+                    className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-status-danger hover:text-surface"
                   >
                     Cancel
                   </button>
@@ -1298,7 +1310,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handleDeleteKnowledge(docId, doc.title)}
-                        className="btn-secondary !px-2.5 !py-1 text-xs"
+                        className="btn-danger-hover !px-2.5 !py-1 text-xs"
                       >
                         <Trash2 className="h-3 w-3" strokeWidth={1.5} />
                         Archive

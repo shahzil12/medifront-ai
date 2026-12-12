@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { User } from '../types'
-import { getDoctorPhoto } from '../utils/format'
+import { getDoctorPhoto, handleDoctorPhotoError } from '../utils/format'
 
 export interface NavItem {
   id: string
@@ -120,7 +120,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="rounded-[6px] p-1.5 text-muted-icon hover:bg-tint hover:text-brand"
+            className="rounded-[6px] p-1.5 text-muted-icon transition-colors duration-150 hover:bg-status-danger hover:text-surface"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
@@ -203,6 +203,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 fullName: user.full_name,
               })}
               alt={user.full_name}
+              onError={(e) =>
+                handleDoctorPhotoError(e, user.doctor_id, {
+                  gender: user.gender,
+                  fullName: user.full_name,
+                })
+              }
               className="h-8 w-8 shrink-0 rounded-full border border-line object-cover object-top"
             />
           ) : user.role === 'admin' ? (
@@ -229,7 +235,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-[6px] border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:border-brand hover:bg-tint hover:text-brand active:scale-[0.98]"
+          className="flex w-full items-center justify-center gap-2 rounded-[6px] border border-status-danger bg-status-danger px-3 py-1.5 text-xs font-medium text-surface transition-colors duration-150 hover:border-status-danger-ink hover:bg-status-danger-ink active:scale-[0.98]"
         >
           <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
           Sign out
@@ -241,7 +247,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="flex min-h-screen bg-surface text-ink">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">
+      <aside className="hidden w-[268px] shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">
         {renderSidebar(false)}
       </aside>
 
@@ -259,7 +265,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       )}
 
       {/* Main Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col bg-surface">
+      <div className="relative flex min-w-0 flex-1 flex-col bg-tint-soft">
+        {/* Subtle Clinical Interior Workspace Backdrop */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 lg:left-[268px]"
+        >
+          <img
+            src="/images/workspace-backdrop.jpg"
+            alt=""
+            className="h-full w-full object-cover object-center opacity-[0.22]"
+          />
+        </div>
+
         <header className="sticky top-0 z-20 border-b border-line bg-surface px-5 py-4 sm:px-8">
           <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -308,7 +326,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         <main
           key={activeTab}
-          className="animate-page-enter mx-auto w-full max-w-[1280px] flex-1 p-5 sm:p-8"
+          className="animate-page-enter relative z-10 mx-auto w-full max-w-[1280px] flex-1 p-5 sm:p-8"
         >
           {children}
         </main>

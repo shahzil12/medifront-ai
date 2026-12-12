@@ -48,6 +48,7 @@ import {
   formatSlotTime,
   getDoctorPhoto,
   getTodayIsoDate,
+  handleDoctorPhotoError,
 } from '../utils/format'
 
 interface PatientPortalProps {
@@ -660,22 +661,27 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
               </button>
             </div>
 
-            {appointmentsFeedback && (
-              <div
-                className={`animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
-                  appointmentsFeedback.type === 'success'
-                    ? 'border-status-success-border bg-status-success-bg text-status-success'
-                    : 'border-status-danger-border bg-status-danger-bg text-status-danger'
-                }`}
-              >
-                {appointmentsFeedback.type === 'success' ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
-                ) : (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
-                )}
-                <span>{appointmentsFeedback.message}</span>
-              </div>
-            )}
+            {appointmentsFeedback && (() => {
+              const isRemoval =
+                appointmentsFeedback.type !== 'success' ||
+                /\b(cancel(?:led)?|archiv(?:ed)?|delet(?:ed)?|remov(?:ed)?)\b/i.test(appointmentsFeedback.message)
+              return (
+                <div
+                  className={`animate-notice-in mb-4 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium text-surface ${
+                    isRemoval
+                      ? 'border-status-danger bg-status-danger'
+                      : 'border-status-success bg-status-success'
+                  }`}
+                >
+                  {isRemoval ? (
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  )}
+                  <span>{appointmentsFeedback.message}</span>
+                </div>
+              )
+            })()}
 
             {appointments.length === 0 ? (
               <div className="rounded-[10px] border border-dashed border-line bg-tint-soft p-10 text-center">
@@ -729,6 +735,12 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               fullName: appt.doctor_name,
                             })}
                             alt={appt.doctor_name || `Doctor #${appt.doctor_id ?? ''}`}
+                            onError={(e) =>
+                              handleDoctorPhotoError(e, appt.doctor_id, {
+                                gender: appt.doctor_gender,
+                                fullName: appt.doctor_name,
+                              })
+                            }
                             className="h-12 w-12 shrink-0 rounded-full border border-line object-cover object-top"
                           />
                           <div>
@@ -773,7 +785,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                               type="button"
                               disabled={cancellingId === id}
                               onClick={() => handleCancelAppointment(id)}
-                              className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-brand bg-surface px-3 py-1.5 text-xs font-medium text-brand transition-colors duration-150 hover:border-status-danger hover:bg-status-danger hover:text-surface active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                              className="btn-danger-hover !px-3 !py-1.5 text-xs"
                             >
                               <XCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
                               {cancellingId === id ? 'Cancelling...' : 'Cancel'}
@@ -867,12 +879,12 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
             {bookingFeedback && (
               <div
-                className={`animate-notice-in mt-4 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
+                className={`animate-notice-in mt-4 flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium ${
                   bookingFeedback.type === 'success'
-                    ? 'border-status-success-border bg-status-success-bg text-status-success'
+                    ? 'border-status-success bg-status-success text-surface'
                     : bookingFeedback.type === 'conflict'
                       ? 'border-status-warning-border bg-status-warning-bg text-status-warning'
-                      : 'border-status-danger-border bg-status-danger-bg text-status-danger'
+                      : 'border-status-danger bg-status-danger text-surface'
                 }`}
               >
                 {bookingFeedback.type === 'success' ? (
@@ -912,7 +924,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 </div>
 
                 {slotsError ? (
-                  <div className="rounded-[6px] border border-status-danger-border bg-status-danger-bg p-4 text-xs text-status-danger">
+                  <div className="rounded-[6px] border border-status-danger bg-status-danger p-4 text-xs font-medium text-surface">
                     {slotsError}
                   </div>
                 ) : slotsLoading ? (
@@ -1484,7 +1496,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowEscalateModal(false)}
-                className="text-xs font-medium text-muted hover:text-ink"
+                className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-status-danger hover:text-surface"
               >
                 Close
               </button>
@@ -1496,7 +1508,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
             </p>
 
             {escalateFeedback && (
-              <div className="animate-notice-in mt-3 rounded-[6px] border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success">
+              <div className="animate-notice-in mt-3 rounded-[6px] border border-status-success bg-status-success px-3 py-2 text-xs font-medium text-surface">
                 {escalateFeedback}
               </div>
             )}
@@ -1514,7 +1526,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowEscalateModal(false)}
-                  className="btn-secondary"
+                  className="btn-danger-hover"
                 >
                   Cancel
                 </button>

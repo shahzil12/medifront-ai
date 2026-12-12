@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from passlib.context import CryptContext
 from pydantic import BaseModel, EmailStr
@@ -252,9 +253,10 @@ async def upload_profile_avatar(
     if len(content) > MAX_AVATAR_BYTES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image size must be 5 MB or smaller.")
 
-    os.makedirs("uploads/avatars", exist_ok=True)
+    avatars_dir = Path(__file__).resolve().parent.parent.parent / "uploads" / "avatars"
+    avatars_dir.mkdir(parents=True, exist_ok=True)
     filename = f"user_{current_user.id}_{uuid.uuid4().hex[:10]}{ext}"
-    dest_path = os.path.join("uploads", "avatars", filename)
+    dest_path = avatars_dir / filename
     with open(dest_path, "wb") as out:
         out.write(content)
 

@@ -8,6 +8,7 @@ interface PortalHeroBannerProps {
   subtitle: string
   avatarSrc?: string
   avatarAlt?: string
+  onAvatarError?: React.ReactEventHandler<HTMLImageElement>
   actions?: React.ReactNode
 }
 
@@ -19,6 +20,7 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
   subtitle,
   avatarSrc,
   avatarAlt,
+  onAvatarError,
   actions,
 }) => {
   return (
@@ -39,6 +41,7 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
             <img
               src={avatarSrc}
               alt={avatarAlt || title}
+              onError={onAvatarError}
               className="h-14 w-14 shrink-0 rounded-full border border-white/40 object-cover object-top"
             />
           )}

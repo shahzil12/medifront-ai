@@ -19,6 +19,7 @@ import type {
   RagRetrieveResponse,
   SpecialtyItem,
 } from '../../types'
+import { SelectMenu } from '../SelectMenu'
 import { StatusBadge } from '../StatusBadge'
 
 interface AddKnowledgeTabProps {
@@ -101,7 +102,7 @@ export const AddKnowledgeTab: React.FC<AddKnowledgeTabProps> = ({
                     e.preventDefault()
                     onKbFileChange(null)
                   }}
-                  className="text-xs font-medium text-status-danger hover:underline"
+                  className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-status-danger transition-colors duration-150 hover:bg-status-danger hover:text-surface"
                 >
                   Clear
                 </button>
@@ -144,7 +145,7 @@ export const AddKnowledgeTab: React.FC<AddKnowledgeTabProps> = ({
             <label className="clinical-label">
               Category <span className="text-status-danger">*</span>
             </label>
-            <select
+            <SelectMenu
               value={kbForm.category}
               onChange={(e) =>
                 onKbFormChange((prev) => ({ ...prev, category: e.target.value }))
@@ -158,12 +159,12 @@ export const AddKnowledgeTab: React.FC<AddKnowledgeTabProps> = ({
               <option value="Accepted Insurance">Accepted Insurance</option>
               <option value="Doctor Care-Guideline">Doctor Care-Guideline</option>
               <option value="Clinic Policy">Clinic Policy</option>
-            </select>
+            </SelectMenu>
           </div>
 
           <div>
             <label className="clinical-label">Specialty scope</label>
-            <select
+            <SelectMenu
               value={kbForm.specialty_id}
               onChange={(e) =>
                 onKbFormChange((prev) => ({
@@ -179,7 +180,7 @@ export const AddKnowledgeTab: React.FC<AddKnowledgeTabProps> = ({
                   {spec.name}
                 </option>
               ))}
-            </select>
+            </SelectMenu>
           </div>
         </div>
 
@@ -325,7 +326,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
             />
           </div>
 
-          <select
+          <SelectMenu
             value={kbCategoryFilter}
             onChange={(e) => onKbCategoryFilterChange(e.target.value)}
             aria-label="Filter documents by category"
@@ -339,9 +340,9 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
             <option value="Accepted Insurance">Accepted Insurance</option>
             <option value="Doctor Care-Guideline">Doctor Care-Guideline</option>
             <option value="Clinic Policy">Clinic Policy</option>
-          </select>
+          </SelectMenu>
 
-          <select
+          <SelectMenu
             value={kbStatusFilter}
             onChange={(e) => onKbStatusFilterChange(e.target.value)}
             aria-label="Filter documents by status"
@@ -353,7 +354,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
             <option value="pending_approval">Not approved</option>
             <option value="Failed">Failed</option>
             <option value="Archived">Archived</option>
-          </select>
+          </SelectMenu>
 
           <button
             type="button"
@@ -383,7 +384,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
             <button
               type="button"
               onClick={() => onEditingDocChange(null)}
-              className="text-xs font-medium text-muted hover:text-ink"
+              className="rounded-[6px] px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-status-danger hover:text-surface"
             >
               Cancel
             </button>
@@ -398,7 +399,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
               }
               className="clinical-input !py-2 text-xs"
             />
-            <select
+            <SelectMenu
               value={editingDoc.category}
               onChange={(e) =>
                 onEditingDocChange({
@@ -415,8 +416,8 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
               <option value="Accepted Insurance">Accepted Insurance</option>
               <option value="Doctor Care-Guideline">Doctor Care-Guideline</option>
               <option value="Clinic Policy">Clinic Policy</option>
-            </select>
-            <select
+            </SelectMenu>
+            <SelectMenu
               value={editingDoc.specialty_id}
               onChange={(e) =>
                 onEditingDocChange({
@@ -432,7 +433,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
                   {spec.name}
                 </option>
               ))}
-            </select>
+            </SelectMenu>
           </div>
           <textarea
             rows={4}
@@ -611,7 +612,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
                               disabled={busy}
                               onClick={() => onDeleteKnowledge(docId, doc.title)}
                               aria-label={`Archive ${doc.title}`}
-                              className="rounded-[6px] border border-line bg-surface p-1.5 text-muted transition-colors hover:border-brand hover:text-status-danger"
+                              className="rounded-[6px] border border-line bg-surface p-1.5 text-muted transition-colors duration-150 hover:border-status-danger hover:bg-status-danger hover:text-surface disabled:opacity-50"
                               title="Archive"
                             >
                               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -630,7 +631,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
                             <div className="collapsible-inner">
                               <div className="space-y-2 px-6 py-4">
                                 {doc.error_message && (
-                                  <div className="rounded-[6px] border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
+                                  <div className="rounded-[6px] border border-status-danger bg-status-danger px-3 py-2 text-xs font-medium text-surface">
                                     {doc.error_message}
                                   </div>
                                 )}
@@ -680,7 +681,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
             placeholder="Ask a test question (e.g., What are your clinic hours?)"
             className="clinical-input md:col-span-6"
           />
-          <select
+          <SelectMenu
             value={testScope}
             onChange={(e) =>
               onTestScopeChange(
@@ -691,8 +692,8 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
           >
             <option value="clinic_general_voice">Clinic / voice</option>
             <option value="patient_post_care">Post-care</option>
-          </select>
-          <select
+          </SelectMenu>
+          <SelectMenu
             value={testSpecialtyId}
             onChange={(e) =>
               onTestSpecialtyIdChange(
@@ -707,7 +708,7 @@ export const ViewKnowledgeTab: React.FC<ViewKnowledgeTabProps> = ({
                 {spec.name}
               </option>
             ))}
-          </select>
+          </SelectMenu>
           <button
             type="submit"
             disabled={testingRetrieval}

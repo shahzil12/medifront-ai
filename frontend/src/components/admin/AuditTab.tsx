@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Check, Copy, Search, X } from 'lucide-react'
 import { humanizeAction } from '../../utils/analytics'
 import { formatDateTime, truncateHash } from '../../utils/format'
+import { SelectMenu } from '../SelectMenu'
 import type { AuditLogEntry } from '../../types'
 
 interface AuditTabProps {
@@ -68,7 +69,7 @@ export const AuditTab: React.FC<AuditTabProps> = ({
           />
         </div>
 
-        <select
+        <SelectMenu
           value={auditRoleFilter}
           onChange={(e) => onAuditRoleFilterChange(e.target.value)}
           aria-label="Filter audit logs by role"
@@ -80,9 +81,9 @@ export const AuditTab: React.FC<AuditTabProps> = ({
               {role}
             </option>
           ))}
-        </select>
+        </SelectMenu>
 
-        <select
+        <SelectMenu
           value={auditActionFilter}
           onChange={(e) => onAuditActionFilterChange(e.target.value)}
           aria-label="Filter audit logs by action"
@@ -94,9 +95,9 @@ export const AuditTab: React.FC<AuditTabProps> = ({
               {humanizeAction(act)}
             </option>
           ))}
-        </select>
+        </SelectMenu>
 
-        <select
+        <SelectMenu
           value={auditResourceFilter}
           onChange={(e) => onAuditResourceFilterChange(e.target.value)}
           aria-label="Filter audit logs by resource"
@@ -108,7 +109,7 @@ export const AuditTab: React.FC<AuditTabProps> = ({
               {res}
             </option>
           ))}
-        </select>
+        </SelectMenu>
 
         {hasActiveAuditFilters && (
           <button

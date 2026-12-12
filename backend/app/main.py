@@ -2,6 +2,7 @@ import asyncio
 import os
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -11,8 +12,9 @@ from app.database import SessionLocal
 from app.routers import admin, auth, clinical, rag, scheduling
 from app.services.rag_service import init_rag_schema_and_backfill
 
+UPLOADS_DIR = Path(__file__).resolve().parent.parent / "uploads"
+(UPLOADS_DIR / "avatars").mkdir(parents=True, exist_ok=True)
 init_rag_schema_and_backfill(SessionLocal)
-os.makedirs("uploads/avatars", exist_ok=True)
 
 
 @asynccontextmanager
@@ -36,7 +38,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 app.include_router(auth.router)
 app.include_router(scheduling.router)

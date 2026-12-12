@@ -16,9 +16,10 @@ import {
   extractErrorMessage,
   saveAuthSession,
 } from '../api/client'
+import { SelectMenu } from './SelectMenu'
 import { StatusBadge } from './StatusBadge'
 import type { User } from '../types'
-import { getDoctorPhoto } from '../utils/format'
+import { getDoctorPhoto, handleDoctorPhotoError } from '../utils/format'
 
 interface MyProfilePanelProps {
   user: User
@@ -227,6 +228,12 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                   fullName: form.full_name || profileUser.full_name,
                 })}
                 alt={profileUser.full_name}
+                onError={(e) =>
+                  handleDoctorPhotoError(e, profileUser.doctor_id, {
+                    gender: form.gender || profileUser.gender,
+                    fullName: form.full_name || profileUser.full_name,
+                  })
+                }
                 className="h-12 w-12 shrink-0 rounded-full border border-line object-cover object-top"
               />
             ) : (
@@ -257,10 +264,10 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
         {profileFeedback && (
           <div
-            className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
+            className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium ${
               profileFeedback.type === 'success'
-                ? 'border-status-success-border bg-status-success-bg text-status-success'
-                : 'border-status-danger-border bg-status-danger-bg text-status-danger'
+                ? 'border-status-success bg-status-success text-surface'
+                : 'border-status-danger bg-status-danger text-surface'
             }`}
           >
             {profileFeedback.type === 'success' ? (
@@ -340,7 +347,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
               <label className="clinical-label">
                 Gender
               </label>
-              <select
+              <SelectMenu
                 value={form.gender}
                 onChange={(e) => setForm({ ...form, gender: e.target.value })}
                 className="clinical-input"
@@ -349,7 +356,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
                 <option value="Other">Other</option>
-              </select>
+              </SelectMenu>
             </div>
           </div>
 
@@ -360,7 +367,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                   <label className="clinical-label">
                     Blood Group
                   </label>
-                  <select
+                  <SelectMenu
                     value={form.blood_group}
                     onChange={(e) =>
                       setForm({ ...form, blood_group: e.target.value })
@@ -375,7 +382,7 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
                         </option>
                       )
                     )}
-                  </select>
+                  </SelectMenu>
                 </div>
 
                 <div>
@@ -461,10 +468,10 @@ export const MyProfilePanel: React.FC<MyProfilePanelProps> = ({
 
         {pwFeedback && (
           <div
-            className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm ${
+            className={`animate-notice-in flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium ${
               pwFeedback.type === 'success'
-                ? 'border-status-success-border bg-status-success-bg text-status-success'
-                : 'border-status-danger-border bg-status-danger-bg text-status-danger'
+                ? 'border-status-success bg-status-success text-surface'
+                : 'border-status-danger bg-status-danger text-surface'
             }`}
           >
             {pwFeedback.type === 'success' ? (

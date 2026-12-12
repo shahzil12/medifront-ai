@@ -12,6 +12,17 @@ def get_clinic_settings(db: Session) -> ClinicSetting:
         db.refresh(settings)
     return settings
 
+LUNCH_START_HOUR = 13  # 1:00 PM
+LUNCH_END_HOUR = 14    # 2:00 PM
+
+
+def _overlaps_lunch_break(start_dt: datetime, end_dt: datetime) -> bool:
+    """Return True if [start_dt, end_dt) overlaps the fixed 1:00 PM - 2:00 PM clinic lunch break."""
+    lunch_start = start_dt.replace(hour=LUNCH_START_HOUR, minute=0, second=0, microsecond=0)
+    lunch_end = start_dt.replace(hour=LUNCH_END_HOUR, minute=0, second=0, microsecond=0)
+    return start_dt < lunch_end and end_dt > lunch_start
+
+
 def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
     try:
         target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
@@ -59,17 +70,19 @@ def compute_available_slots(db: Session, doctor_id: int, date_str: str) -> dict:
         end_dt = datetime.combine(target_date, datetime.min.time()).replace(hour=end_h, minute=end_m)
 
         while cursor + timedelta(minutes=slot_mins) <= end_dt:
-            time_label = cursor.strftime("%H:%M")
-            if time_label not in seen_starts:
-                seen_starts.add(time_label)
-                is_free = (time_label not in booked_starts) and (cursor >= min_allowed_time)
-                slots.append({
-                    "slot_start": cursor.isoformat(),
-                    "slot_end": (cursor + timedelta(minutes=slot_mins)).isoformat(),
-                    "label": time_label,
-                    "is_available": is_free,
-                })
-            cursor += timedelta(minutes=slot_mins)
+            slot_end = cursor + timedelta(minutes=slot_mins)
+            if not _overlaps_lunch_break(cursor, slot_end):
+                time_label = cursor.strftime("%H:%M")
+                if time_label not in seen_starts:
+                    seen_starts.add(time_label)
+                    is_free = (time_label not in booked_starts) and (cursor >= min_allowed_time)
+                    slots.append({
+                        "slot_start": cursor.isoformat(),
+                        "slot_end": slot_end.isoformat(),
+                        "label": time_label,
+                        "is_available": is_free,
+                    })
+            cursor = slot_end
 
     slots.sort(key=lambda s: s["slot_start"])
 
@@ -130,6 +143,12 @@ def book_appointment_atomic(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This time slot is already booked")
 
     slot_minutes = _get_slot_minutes(db, doctor.id, slot_start.weekday())
+    if _overlaps_lunch_break(slot_start, slot_start + timedelta(minutes=slot_minutes)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="1:00 PM - 2:00 PM is reserved for the clinic lunch break.",
+        )
+
     appt = Appointment(
         doctor_id=doctor.id,
         patient_id=patient.id,
