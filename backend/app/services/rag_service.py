@@ -412,7 +412,7 @@ def init_rag_schema_and_backfill(db_session_factory) -> None:
     Base.metadata.create_all(bind=engine)
 
     # Idempotent column migrations for existing Supabase / SQLite tables
-    _add_column_if_missing("users", "avatar_url", "VARCHAR(500)")
+    _add_column_if_missing("users", "avatar_url", "TEXT")
     _add_column_if_missing("doctors", "specialty_id", "INTEGER REFERENCES specialties(id) ON DELETE SET NULL")
     _add_column_if_missing("knowledge_docs", "specialty_id", "INTEGER REFERENCES specialties(id) ON DELETE SET NULL")
     _add_column_if_missing("knowledge_docs", "doctor_id", "INTEGER REFERENCES doctors(id) ON DELETE SET NULL")

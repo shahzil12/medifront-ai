@@ -11,7 +11,7 @@ class User(Base):
     email = Column(String(120), unique=True, index=True, nullable=False)
     phone = Column(String(30), nullable=True)
     gender = Column(String(20), nullable=True)
-    avatar_url = Column(String(500), nullable=True)
+    avatar_url = Column(Text, nullable=True)
     hashed_password = Column(String(255), nullable=False)
     role = Column(String(20), nullable=False, default="patient")  # admin | doctor | staff | patient
     is_active = Column(Boolean, default=True)
