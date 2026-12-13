@@ -38,6 +38,12 @@ class VitalsCreateRequest(BaseModel):
     notes: str | None = None
 
 
+def _utc_iso(dt) -> str | None:
+    if not dt:
+        return None
+    return dt.isoformat() + ("Z" if dt.tzinfo is None else "")
+
+
 def _serialize_vital(v: PatientVital) -> dict:
     return {
         "id": v.id,
@@ -53,8 +59,8 @@ def _serialize_vital(v: PatientVital) -> dict:
         "height": v.height,
         "notes": v.notes,
         "recorded_by_name": v.recorded_by_name or "Medical Staff",
-        "recorded_at": v.recorded_at.isoformat() if v.recorded_at else None,
-        "created_at": v.recorded_at.isoformat() if v.recorded_at else None,
+        "recorded_at": _utc_iso(v.recorded_at),
+        "created_at": _utc_iso(v.recorded_at),
     }
 
 class EHRCreateRequest(BaseModel):
@@ -270,7 +276,7 @@ def staff_clinical_overview(
                 "height": e.height,
                 "notes": None,
                 "recorded_by_name": "Recorded in EHR",
-                "recorded_at": e.created_at.isoformat() if e.created_at else None,
+                "recorded_at": _utc_iso(e.created_at),
             })
 
     return {
@@ -550,8 +556,8 @@ def get_patient_ehr(
                     "weight": e.weight,
                     "height": e.height,
                     "recorded_by_name": "Historical EHR",
-                    "recorded_at": e.created_at.isoformat(),
-                    "created_at": e.created_at.isoformat(),
+                    "recorded_at": _utc_iso(e.created_at),
+                    "created_at": _utc_iso(e.created_at),
                 }
             )
     vitals_list.sort(key=lambda item: item.get("recorded_at") or "", reverse=True)
@@ -572,7 +578,7 @@ def get_patient_ehr(
             {
                 "id": e.id,
                 "appointment_id": e.appointment_id,
-                "created_at": e.created_at.isoformat(),
+                "created_at": _utc_iso(e.created_at),
                 "bp_sys": e.bp_sys,
                 "bp_dia": e.bp_dia,
                 "heart_rate": e.heart_rate,
@@ -593,7 +599,7 @@ def get_patient_ehr(
         "records": [
             {
                 "id": e.id,
-                "date": e.created_at.isoformat(),
+                "date": _utc_iso(e.created_at),
                 "vitals": {
                     "bp": f"{e.bp_sys}/{e.bp_dia}" if e.bp_sys and e.bp_dia else None,
                     "bp_sys": e.bp_sys,

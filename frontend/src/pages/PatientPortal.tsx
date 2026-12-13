@@ -820,10 +820,14 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                   No verified doctors available right now.
                 </div>
               ) : (
-                doctors.map((doc, idx) => {
+                doctors.map((doc) => {
                   const docId = doc.doctor_id ?? doc.id ?? 0
                   const isSelected = selectedDoctorId === docId
-                  const avatarSrc = `/images/doctor-${(idx % 3) + 1}.jpg`
+                  const avatarSrc = getDoctorPhoto(docId, {
+                    avatarUrl: doc.avatar_url,
+                    gender: doc.gender,
+                    fullName: doc.full_name,
+                  })
 
                   return (
                     <button
@@ -842,6 +846,12 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
                       <img
                         src={avatarSrc}
                         alt={doc.full_name}
+                        onError={(e) =>
+                          handleDoctorPhotoError(e, docId, {
+                            gender: doc.gender,
+                            fullName: doc.full_name,
+                          })
+                        }
                         className={`h-12 w-12 shrink-0 rounded-full border object-cover object-top ${
                           isSelected ? 'border-brand' : 'border-line'
                         }`}
