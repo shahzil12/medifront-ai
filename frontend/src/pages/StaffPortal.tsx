@@ -628,7 +628,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                       <div className="inline-flex flex-wrap items-center gap-2.5 rounded-[6px] border border-line bg-tint px-3 py-1 text-xs text-ink">
                         <Activity className="h-3.5 w-3.5 text-brand" strokeWidth={1.5} />
                         <span>
-                          Latest Vitals: BP {appt.latest_vitals.bp_sys}/{appt.latest_vitals.bp_dia} · HR {appt.latest_vitals.heart_rate} · Temp {appt.latest_vitals.temp}°C · SpO2 {appt.latest_vitals.spo2}%
+                          Latest Vitals: BP {appt.latest_vitals.bp_sys}/{appt.latest_vitals.bp_dia} · HR {appt.latest_vitals.heart_rate} · Temp {appt.latest_vitals.temp}°C · SpO2 {appt.latest_vitals.spo2}%{appt.latest_vitals.weight ? ` · Wt ${appt.latest_vitals.weight} kg` : ``}{appt.latest_vitals.height ? ` · Ht ${appt.latest_vitals.height} cm` : ``}
                         </span>
                       </div>
                     ) : (
@@ -736,7 +736,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                         >
                           <div className="flex items-center justify-between font-medium text-ink">
                             <span>
-                              BP {v.bp_sys}/{v.bp_dia} · HR {v.heart_rate} · {v.temp}°C · SpO2 {v.spo2}%
+                              BP {v.bp_sys}/{v.bp_dia} · HR {v.heart_rate} · {v.temp}°C · SpO2 {v.spo2}%{v.weight ? ` · Wt ${v.weight} kg` : ``}{v.height ? ` · Ht ${v.height} cm` : ``}
                             </span>
                           </div>
                           <div className="text-xs text-muted">
