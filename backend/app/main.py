@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="MediFront AI â€” Clinical & Autonomous Front Desk API",
+    title="MediFront AI Ã¢â‚¬â€ Clinical & Autonomous Front Desk API",
     version="1.0.0",
     lifespan=lifespan,
 )
