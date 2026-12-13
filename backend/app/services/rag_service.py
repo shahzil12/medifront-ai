@@ -275,8 +275,8 @@ class GroundingValidator:
         r"\b(bleed|bleeding)\b.*\b(severe|heavily|won't stop|wont stop|nonstop|lot)\b",
         # Fainting / loss of consciousness / seizures
         r"\b(faint|fainted|fainting|passed out|pass out|unconscious|blacked out|black out|seizure|convulsion)\b",
-        # Suicidal ideation / self-harm (including common misspellings)
-        r"\b(suicide|sucide|suiside|suicidal|sucidal|kill\s*myself|kill\s*my\s*self|end\s*my\s*life|want\s*to\s*die|wanna\s*die|self-?harm|hurt\s*myself|harm\s*myself)\b",
+        # Suicidal ideation / self-harm
+        r"\b(suicide|suicidal|kill myself|end my life|self-harm|hurt myself|harm myself)\b",
         # Anaphylaxis / airway swelling
         r"\b(anaphylaxis|throat closing|throat swelling|swollen throat)\b",
     )

@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+import base64
 from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from passlib.context import CryptContext
@@ -253,14 +254,13 @@ async def upload_profile_avatar(
     if len(content) > MAX_AVATAR_BYTES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image size must be 5 MB or smaller.")
 
-    avatars_dir = (Path("/tmp/uploads") if os.getenv("VERCEL") else (Path(__file__).resolve().parent.parent.parent / "uploads")) / "avatars"
-    avatars_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"user_{current_user.id}_{uuid.uuid4().hex[:10]}{ext}"
-    dest_path = avatars_dir / filename
-    with open(dest_path, "wb") as out:
-        out.write(content)
+    mime = (file.content_type or "").lower()
+    if mime not in {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"}:
+        mime = "image/jpeg" if ext in {".jpg", ".jpeg"} else f"image/{ext.lstrip('.') or 'jpeg'}"
 
-    current_user.avatar_url = f"/uploads/avatars/{filename}"
+    b64_data = base64.b64encode(content).decode("utf-8")
+    filename = f"user_{current_user.id}_{uuid.uuid4().hex[:10]}{ext or '.jpg'}"
+    current_user.avatar_url = f"data:{mime};base64,{b64_data}"
     db.commit()
     db.refresh(current_user)
 
