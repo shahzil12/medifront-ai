@@ -36,7 +36,7 @@ export function truncateHash(hash?: string | null, length = 16): string {
 }
 
 const BACKEND_ORIGIN = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api/v1' : 'http://127.0.0.1:8000/api/v1')
 ).replace(/\/api\/v1\/?$/, '')
 
 const MALE_NAME_HINTS = new Set([
