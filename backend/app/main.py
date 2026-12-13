@@ -12,7 +12,7 @@ from app.database import SessionLocal
 from app.routers import admin, auth, clinical, rag, scheduling
 from app.services.rag_service import init_rag_schema_and_backfill
 
-UPLOADS_DIR = Path(__file__).resolve().parent.parent / "uploads"
+UPLOADS_DIR = Path("/tmp/uploads") if os.getenv("VERCEL") else (Path(__file__).resolve().parent.parent / "uploads")
 (UPLOADS_DIR / "avatars").mkdir(parents=True, exist_ok=True)
 init_rag_schema_and_backfill(SessionLocal)
 
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="MediFront AI — Clinical & Autonomous Front Desk API",
+    title="MediFront AI â€” Clinical & Autonomous Front Desk API",
     version="1.0.0",
     lifespan=lifespan,
 )
