@@ -86,8 +86,8 @@ def _serialize_knowledge_doc(db: Session, doc: KnowledgeDoc) -> dict:
         "is_approved": doc.is_approved,
         "chunk_count": chunk_count,
         "content": doc.content,
-        "created_at": doc.created_at.isoformat() if doc.created_at else None,
-        "updated_at": doc.updated_at.isoformat() if doc.updated_at else None,
+        "created_at": (doc.created_at.isoformat() + ("Z" if doc.created_at.tzinfo is None else "")) if doc.created_at else None,
+        "updated_at": (doc.updated_at.isoformat() + ("Z" if doc.updated_at.tzinfo is None else "")) if doc.updated_at else None,
     }
 
 
@@ -413,7 +413,7 @@ def start_new_chat_session(
     db.add(session)
     db.commit()
     db.refresh(session)
-    return {"session_id": session.session_id, "started_at": session.started_at.isoformat()}
+    return {"session_id": session.session_id, "started_at": session.started_at.isoformat() + ("Z" if session.started_at.tzinfo is None else "")}
 
 
 @router.get("/chat/history")
@@ -464,14 +464,14 @@ def get_post_care_chat_history(
                     "grounded": m.grounded,
                     "greeting": is_greeting_msg,
                     "disclaimer": EDUCATIONAL_DISCLAIMER if (m.role == "assistant" and not is_greeting_msg) else None,
-                    "created_at": m.created_at.isoformat(),
+                    "created_at": m.created_at.isoformat() + ("Z" if m.created_at.tzinfo is None else ""),
                 }
             )
         output.append(
             {
                 "session_id": s.session_id,
-                "started_at": s.started_at.isoformat(),
-                "ended_at": s.ended_at.isoformat() if s.ended_at else None,
+                "started_at": s.started_at.isoformat() + ("Z" if s.started_at.tzinfo is None else ""),
+                "ended_at": (s.ended_at.isoformat() + ("Z" if s.ended_at.tzinfo is None else "")) if s.ended_at else None,
                 "messages": serialized_msgs,
             }
         )

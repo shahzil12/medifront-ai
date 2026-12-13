@@ -71,26 +71,26 @@ const HERO_SLIDES = [
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Register & Generate MRN',
-    desc: 'Patient registration issues a unique MRN-XXXX identifier and stores blood group and allergy alerts.',
+    title: 'Register Patient Account',
+    desc: 'Create your patient profile and keep your basic contact, blood group, and allergy details in one place.',
     image: '/images/clinic-interior.jpg',
   },
   {
     step: '02',
-    title: 'Book Verified Web Slot',
-    desc: 'Select a PMC-verified physician and real-time available slot with 409 conflict & notice guardrails.',
+    title: 'Book Clinic Appointment',
+    desc: 'Choose a clinic physician and reserve an available appointment slot directly from the portal.',
     image: '/images/hero-doctor.jpg',
   },
   {
     step: '03',
-    title: 'Physician EHR Encounter',
-    desc: 'Doctor manages Checked-In/Consultation queue status and signs vitals, ICD-10 diagnosis, and Rx.',
+    title: 'Clinic Visit & Care Notes',
+    desc: 'Staff record your visit vitals and your physician documents diagnosis, prescriptions, and care notes.',
     image: '/images/hero-consultation.jpg',
   },
   {
     step: '04',
-    title: 'Grounded Post-Care AI',
-    desc: 'Patients ask educational recovery questions with source citations, dosage refusals, and staff callbacks.',
+    title: 'Post-Care Support',
+    desc: 'Review your post-visit care instructions, ask follow-up questions, or request a staff callback when needed.',
     image: '/images/hero-care-team.jpg',
   },
 ]

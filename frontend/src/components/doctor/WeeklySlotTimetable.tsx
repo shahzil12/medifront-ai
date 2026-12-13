@@ -285,60 +285,84 @@ export const WeeklySlotTimetable: React.FC<WeeklySlotTimetableProps> = ({
                                   ]
 
                             return segments.map((seg) => {
-                              const topPx = ((seg.segStart - startHour * 60) / 60) * hourPx + 3
+                              const topPx = ((seg.segStart - startHour * 60) / 60) * hourPx + 2
                               const heightPx = Math.max(
-                                56,
-                                ((seg.segEnd - seg.segStart) / 60) * hourPx - 6
+                                46,
+                                ((seg.segEnd - seg.segStart) / 60) * hourPx - 4
                               )
                               const segStartStr = `${String(Math.floor(seg.segStart / 60)).padStart(2, '0')}:${String(seg.segStart % 60).padStart(2, '0')}`
                               const segEndStr = `${String(Math.floor(seg.segEnd / 60)).padStart(2, '0')}:${String(seg.segEnd % 60).padStart(2, '0')}`
                               const segSlots = countDaySlots(segStartStr, segEndStr, mins)
+                              const isCompact = heightPx < 76
 
                               return (
                                 <div
                                   key={seg.segKey}
                                   style={{ top: `${topPx}px`, height: `${heightPx}px` }}
-                                  className="group absolute inset-x-1.5 z-10 flex flex-col justify-between overflow-hidden rounded-[8px] border border-accent bg-tint p-2.5 transition-colors duration-150 hover:border-brand"
+                                  className={`group absolute inset-x-1.5 z-10 flex flex-col justify-between overflow-hidden rounded-[8px] border border-accent bg-tint transition-colors duration-150 hover:border-brand ${
+                                    isCompact ? 'px-2 py-1' : 'p-2.5'
+                                  }`}
                                 >
-                                  <div>
-                                    <div className="flex items-center justify-between gap-1">
-                                      <span className="rounded-[4px] bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-surface">
-                                        {mins}m
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="rounded-[4px] bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-surface">
+                                      {mins}m
+                                    </span>
+                                    {isCompact && !seg.showControls ? (
+                                      <span className="text-[10px] font-semibold text-brand tabular-nums">
+                                        {segSlots} slots
+                                      </span>
+                                    ) : null}
+                                    {seg.showControls && (
+                                      <div className="flex items-center gap-0.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => onEditSingleRule(wh)}
+                                          aria-label={`Edit ${day.full} shift`}
+                                          title="Edit shift"
+                                          className="rounded-[4px] p-1 text-brand transition-colors hover:bg-surface"
+                                        >
+                                          <Pencil className="h-3 w-3" strokeWidth={1.5} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={isDeleting}
+                                          onClick={() => onDeleteRule(wh)}
+                                          aria-label={`Remove ${day.full} shift`}
+                                          title="Remove shift"
+                                          className="rounded-[4px] p-1 text-muted transition-colors hover:bg-status-danger hover:text-surface disabled:opacity-50"
+                                        >
+                                          <Trash2 className="h-3 w-3" strokeWidth={1.5} />
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {isCompact ? (
+                                    <div className="flex items-center justify-between gap-1 text-[10.5px] font-semibold leading-tight text-ink">
+                                      <span className="truncate">
+                                        {formatTime12hShort(segStartStr)} – {formatTime12hShort(segEndStr)}
                                       </span>
                                       {seg.showControls && (
-                                        <div className="flex items-center gap-0.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => onEditSingleRule(wh)}
-                                            aria-label={`Edit ${day.full} shift`}
-                                            title="Edit shift"
-                                            className="rounded-[4px] p-1 text-brand transition-colors hover:bg-surface"
-                                          >
-                                            <Pencil className="h-3 w-3" strokeWidth={1.5} />
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={isDeleting}
-                                            onClick={() => onDeleteRule(wh)}
-                                            aria-label={`Remove ${day.full} shift`}
-                                            title="Remove shift"
-                                            className="rounded-[4px] p-1 text-muted transition-colors hover:bg-status-danger hover:text-surface disabled:opacity-50"
-                                          >
-                                            <Trash2 className="h-3 w-3" strokeWidth={1.5} />
-                                          </button>
-                                        </div>
+                                        <span className="shrink-0 text-[10px] font-semibold text-brand tabular-nums">
+                                          {segSlots}s
+                                        </span>
                                       )}
                                     </div>
-                                    <div className="mt-1 text-[11px] font-semibold leading-tight text-ink">
-                                      {formatTime12hShort(segStartStr)}
-                                    </div>
-                                    <div className="text-[11px] leading-tight text-muted">
-                                      to {formatTime12hShort(segEndStr)}
-                                    </div>
-                                  </div>
-                                  <div className="text-[10px] font-semibold text-brand tabular-nums">
-                                    {segSlots} slots
-                                  </div>
+                                  ) : (
+                                    <>
+                                      <div>
+                                        <div className="mt-1 text-[11px] font-semibold leading-tight text-ink">
+                                          {formatTime12hShort(segStartStr)}
+                                        </div>
+                                        <div className="text-[11px] leading-tight text-muted">
+                                          to {formatTime12hShort(segEndStr)}
+                                        </div>
+                                      </div>
+                                      <div className="text-[10px] font-semibold text-brand tabular-nums">
+                                        {segSlots} slots
+                                      </div>
+                                    </>
+                                  )}
                                 </div>
                               )
                             })

@@ -1,5 +1,5 @@
-import React from 'react'
-import { ShieldCheck, ToggleLeft, ToggleRight, UserPlus, X } from 'lucide-react'
+import React, { useState } from 'react'
+import { Eye, EyeOff, ShieldCheck, ToggleLeft, ToggleRight, UserPlus, X } from 'lucide-react'
 import { getDoctorPhoto, handleDoctorPhotoError } from '../../utils/format'
 import type { AdminDoctorItem, AdminStaffItem } from '../../types'
 import { SelectMenu } from '../SelectMenu'
@@ -55,6 +55,19 @@ interface DoctorsTabProps {
   onToggleActive: (userId: number) => void
 }
 
+const DOCTOR_SPECIALTY_OPTIONS = [
+  'Cardiology & General Medicine',
+  'Dermatology',
+  'Pediatrics',
+  'Orthopedics',
+  'Neurology',
+  'Radiology',
+  'Gynecology & Obstetrics',
+  'ENT (Otolaryngology)',
+  'Psychiatry',
+  'Ophthalmology',
+]
+
 export const DoctorsTab: React.FC<DoctorsTabProps> = ({
   doctors,
   staffList,
@@ -74,6 +87,9 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
   onVerifyDoctor,
   onToggleActive,
 }) => {
+  const [showDoctorPassword, setShowDoctorPassword] = useState(false)
+  const [showStaffPassword, setShowStaffPassword] = useState(false)
+
   return (
     <div className="space-y-6">
       {/* Physicians Table */}
@@ -167,27 +183,40 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                 <label className="clinical-label">
                   Initial password <span className="text-status-danger">*</span>
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newDoctorForm.password}
-                  onChange={(e) =>
-                    onNewDoctorFormChange({
-                      ...newDoctorForm,
-                      password: e.target.value,
-                    })
-                  }
-                  placeholder="8+ chars, A-z, 0-9, symbol"
-                  className="clinical-input"
-                />
+                <div className="relative">
+                  <input
+                    type={showDoctorPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={newDoctorForm.password}
+                    onChange={(e) =>
+                      onNewDoctorFormChange({
+                        ...newDoctorForm,
+                        password: e.target.value,
+                      })
+                    }
+                    placeholder="8+ chars, A-z, 0-9, symbol"
+                    className="clinical-input pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowDoctorPassword((prev) => !prev)}
+                    aria-label={showDoctorPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted transition-colors hover:text-ink"
+                  >
+                    {showDoctorPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={1.5} />
+                    )}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="clinical-label">
                   Specialty <span className="text-status-danger">*</span>
                 </label>
-                <input
-                  type="text"
+                <SelectMenu
                   required
                   value={newDoctorForm.specialty}
                   onChange={(e) =>
@@ -196,9 +225,15 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                       specialty: e.target.value,
                     })
                   }
-                  placeholder="Cardiology"
                   className="clinical-input"
-                />
+                >
+                  <option value="">Select specialty</option>
+                  {DOCTOR_SPECIALTY_OPTIONS.map((spec) => (
+                    <option key={spec} value={spec}>
+                      {spec}
+                    </option>
+                  ))}
+                </SelectMenu>
               </div>
               <div>
                 <label className="clinical-label">
@@ -491,20 +526,34 @@ export const DoctorsTab: React.FC<DoctorsTabProps> = ({
                 <label className="clinical-label">
                   Initial password <span className="text-status-danger">*</span>
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newStaffForm.password}
-                  onChange={(e) =>
-                    onNewStaffFormChange({
-                      ...newStaffForm,
-                      password: e.target.value,
-                    })
-                  }
-                  placeholder="8+ chars, A-z, 0-9, symbol"
-                  className="clinical-input"
-                />
+                <div className="relative">
+                  <input
+                    type={showStaffPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={newStaffForm.password}
+                    onChange={(e) =>
+                      onNewStaffFormChange({
+                        ...newStaffForm,
+                        password: e.target.value,
+                      })
+                    }
+                    placeholder="8+ chars, A-z, 0-9, symbol"
+                    className="clinical-input pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword((prev) => !prev)}
+                    aria-label={showStaffPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted transition-colors hover:text-ink"
+                  >
+                    {showStaffPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={1.5} />
+                    )}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="clinical-label">Phone</label>

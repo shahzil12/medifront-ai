@@ -508,7 +508,13 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
 
           {/* KPI Strip */}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="clinical-card p-5">
+            <button
+              type="button"
+              onClick={() => setApptStatusFilter('all')}
+              className={`clinical-card p-5 text-left transition-colors ${
+                apptStatusFilter === 'all' ? 'border-brand ring-1 ring-brand/20' : ''
+              }`}
+            >
               <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>All Appointments</span>
                 <Calendar className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
@@ -517,9 +523,15 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                 <CountUpNumber value={appointments.length} />
               </div>
               <div className="mt-1 text-xs text-muted">Across clinic physicians</div>
-            </div>
+            </button>
 
-            <div className="clinical-card p-5">
+            <button
+              type="button"
+              onClick={() => setApptStatusFilter(apptStatusFilter === 'Pending' ? 'all' : 'Pending')}
+              className={`clinical-card p-5 text-left transition-colors ${
+                apptStatusFilter === 'Pending' ? 'border-status-warning ring-1 ring-status-warning/30' : ''
+              }`}
+            >
               <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>Pending Confirmation</span>
                 <ClipboardCheck className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
@@ -527,10 +539,16 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
               <div className="mt-2 text-2xl font-semibold text-status-warning">
                 <CountUpNumber value={pendingCount} />
               </div>
-              <div className="mt-1 text-xs text-muted">Awaiting doctor approval</div>
-            </div>
+              <div className="mt-1 text-xs text-muted">Click to view awaiting doctor approval</div>
+            </button>
 
-            <div className="clinical-card p-5">
+            <button
+              type="button"
+              onClick={() => setApptStatusFilter(apptStatusFilter === 'Confirmed' ? 'all' : 'Confirmed')}
+              className={`clinical-card p-5 text-left transition-colors ${
+                apptStatusFilter === 'Confirmed' ? 'border-brand ring-1 ring-brand/20' : ''
+              }`}
+            >
               <div className="flex items-center justify-between text-xs font-medium text-muted">
                 <span>Confirmed Visits</span>
                 <Stethoscope className="h-4 w-4 text-muted-icon" strokeWidth={1.5} />
@@ -539,7 +557,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                 <CountUpNumber value={confirmedCount} />
               </div>
               <div className="mt-1 text-xs text-muted">Approved by physician</div>
-            </div>
+            </button>
 
             <div className="clinical-card p-5">
               <div className="flex items-center justify-between text-xs font-medium text-muted">

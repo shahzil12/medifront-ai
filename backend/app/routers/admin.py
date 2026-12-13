@@ -281,7 +281,7 @@ def list_escalations(current_user: User = Depends(require_role("admin", "doctor"
             "reason": c.summary,
             "status": c.status,
             "resolution_note": c.resolution_note,
-            "created_at": c.created_at.isoformat(),
+            "created_at": c.created_at.isoformat() + ("Z" if c.created_at.tzinfo is None else "") if c.created_at else None,
         }
         for c in cases
     ]
@@ -357,7 +357,7 @@ def admin_audit_logs(limit: int = 50, current_user: User = Depends(require_role(
             "details": log.details,
             "prev_hash": log.prev_hash,
             "entry_hash": log.entry_hash,
-            "timestamp": log.timestamp.isoformat(),
+            "timestamp": log.timestamp.isoformat() + ("Z" if log.timestamp.tzinfo is None else "") if log.timestamp else None,
         }
         for log in logs
     ]
